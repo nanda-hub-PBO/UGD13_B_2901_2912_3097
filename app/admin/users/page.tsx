@@ -7,7 +7,7 @@ export const metadata = {
 }
 
 export default async function AdminUsersPage() {
-  await new Promise((resolve) => setTimeout(resolve, 1000))
+
 
   return <AdminWrapper mode="users" />
 }

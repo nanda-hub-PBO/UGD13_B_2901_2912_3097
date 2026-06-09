@@ -7,7 +7,7 @@ export const metadata = {
 }
 
 export default async function AnalyticsPage() {
-  await new Promise((resolve) => setTimeout(resolve, 1000))
+
 
   return <AnalyticsView />
 }
