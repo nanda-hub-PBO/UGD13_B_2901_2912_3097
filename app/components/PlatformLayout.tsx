@@ -236,13 +236,12 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       <div className="platform-frame">
         <header className="platform-navbar">
           <button type="button" className="brand-block" onClick={() => handleSelectTab(isAuthenticated ? 'dashboard' : 'company')}>
-            <Image
+            <img
               className="brand-logo-image"
               src="/tessera-logo.png"
               alt="Tessera logo"
               width={44}
               height={44}
-              priority
             />
             <span className="brand-copy">
               <strong>TESSERA</strong>
