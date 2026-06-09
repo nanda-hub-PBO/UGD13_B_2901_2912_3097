@@ -993,13 +993,21 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
               <thead>
                 <tr>
                   <th>NO RESI</th>
+                  <th>TANGGAL KIRIM</th>
                   <th>PENGIRIM</th>
                   <th>PENERIMA</th>
-                  <th>BARANG</th>
-                  <th>PENGIRIMAN</th>
-                  <th>BARANG</th>
-                  <th>TRANSAKSI</th>
-                  <th>HARGA</th>
+                  <th>NO TELEPON</th>
+                  <th>KOTA ASAL</th>
+                  <th>KOTA TUJUAN</th>
+                  <th>JENIS BARANG</th>
+                  <th>NAMA BARANG</th>
+                  <th>BERAT (KG)</th>
+                  <th>HARGA/TARIF</th>
+                  <th>KENDARAAN</th>
+                  <th>JENIS PENGIRIMAN</th>
+                  <th>STATUS PENGIRIMAN</th>
+                  <th>STATUS BARANG</th>
+                  <th>STATUS TRANSAKSI</th>
                   <th>ACTIONS</th>
                 </tr>
               </thead>
@@ -1007,9 +1015,18 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                 {paginatedCargo.map((item) => (
                   <tr key={item.id}>
                     <td>{item.resi}</td>
+                    <td>{item.shippingDate || '-'}</td>
                     <td>{item.senderName}</td>
                     <td>{item.receiverName}</td>
+                    <td>{item.phoneNumber || '-'}</td>
+                    <td>{item.originCity || '-'}</td>
+                    <td>{item.destinationCity || '-'}</td>
+                    <td>{item.itemType || '-'}</td>
                     <td>{item.itemName}</td>
+                    <td>{item.itemWeight || '-'}</td>
+                    <td>{formatRupiah(item.shippingPrice)}</td>
+                    <td>{item.vehicleType || '-'}</td>
+                    <td>{item.shippingType || '-'}</td>
                     <td>
                       <span className={`status-badge ${getWorkflowStatusTone(item.deliveryStatus)}`}>{item.deliveryStatus}</span>
                     </td>
@@ -1019,7 +1036,6 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                     <td>
                       <span className={`status-badge ${getWorkflowStatusTone(item.transactionStatus)}`}>{item.transactionStatus}</span>
                     </td>
-                    <td>{formatRupiah(item.shippingPrice)}</td>
                     <td>
                       <div className="admin-actions">
                         <button type="button" className="admin-action edit" onClick={() => handleEditCargo(item)} aria-label={`Edit ${item.resi}`}>
