@@ -1,6 +1,6 @@
 export default function MapLoading() {
   return (
-    <section className="console-section dashboard-skeleton">
+    <section className="console-section">
       <div className="panel-card">
         <div className="panel-header">
           <div>

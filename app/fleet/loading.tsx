@@ -1,6 +1,6 @@
 export default function FleetLoading() {
   return (
-    <section className="console-section dashboard-skeleton">
+    <section className="console-section">
       <div className="toolbar-card">
         <div className="toolbar-top">
           <div className="dashboard-skeleton-line medium" style={{ height: '40px', margin: 0, width: '300px' }} />

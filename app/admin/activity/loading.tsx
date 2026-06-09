@@ -1,6 +1,6 @@
 export default function AdminActivityLoading() {
   return (
-    <section className="console-section admin-section dashboard-skeleton">
+    <section className="console-section admin-section">
       <div className="admin-switcher" style={{ display: 'flex', gap: '8px' }}>
         {[1, 2, 3, 4].map(i => <div key={i} className="dashboard-skeleton-line short" style={{ height: '36px', width: '120px', margin: 0, borderRadius: '8px' }} />)}
       </div>
