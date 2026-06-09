@@ -66,6 +66,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const [query, setQuery] = useState('')
   const [users, setUsers] = useState(initialUsers)
   const [localActivityItems, setLocalActivityItems] = useState<any[]>([])
+  const [isActivityLoading, setIsActivityLoading] = useState(true)
 
   const fetchActivities = async () => {
     try {
@@ -76,6 +77,8 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
       }
     } catch (error) {
       console.error('Failed to fetch activity logs', error)
+    } finally {
+      setIsActivityLoading(false)
     }
   }
 
@@ -1375,31 +1378,49 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
           </div>
 
           <div className="activity-list">
-            {localActivityItems.map((item) => (
-              <article key={item.id} className="activity-card">
-                <div className={`activity-icon ${item.type}`}>
-                  <Icon
-                    name={
-                      item.type === 'login'
-                        ? 'login'
-                        : item.type === 'logout'
-                          ? 'logout'
-                          : item.type === 'shift'
-                            ? 'clock'
-                            : item.type === 'action'
-                              ? 'activity'
-                              : 'alert'
-                    }
-                  />
-                </div>
-                <div className="activity-copy">
-                  <h3>{item.title}</h3>
-                  <p>{item.actor}</p>
-                  <span>{item.detail}</span>
-                </div>
-                <time>{item.time || getTimeAgo(item.created_at)}</time>
-              </article>
-            ))}
+            {isActivityLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <article key={`skel-${i}`} className="activity-card" style={{opacity: 0.7}}>
+                  <div className="activity-icon skeleton-element" style={{background: 'rgba(255,255,255,0.1)'}}></div>
+                  <div className="activity-copy">
+                    <h3 className="skeleton-element skeleton-text" style={{width: '50%', marginBottom: '8px'}}></h3>
+                    <p className="skeleton-element skeleton-text" style={{width: '30%', marginBottom: '12px'}}></p>
+                    <span className="skeleton-element skeleton-text" style={{width: '70%'}}></span>
+                  </div>
+                  <div className="skeleton-element skeleton-text" style={{width: '60px'}}></div>
+                </article>
+              ))
+            ) : localActivityItems.length === 0 ? (
+              <div style={{padding: '2rem', textAlign: 'center', color: 'rgba(255,255,255,0.4)'}}>
+                Belum ada aktivitas tercatat.
+              </div>
+            ) : (
+              localActivityItems.map((item) => (
+                <article key={item.id} className="activity-card">
+                  <div className={`activity-icon ${item.type}`}>
+                    <Icon
+                      name={
+                        item.type === 'login'
+                          ? 'login'
+                          : item.type === 'logout'
+                            ? 'logout'
+                            : item.type === 'shift'
+                              ? 'clock'
+                              : item.type === 'action'
+                                ? 'activity'
+                                : 'alert'
+                      }
+                    />
+                  </div>
+                  <div className="activity-copy">
+                    <h3>{item.title}</h3>
+                    <p>{item.actor}</p>
+                    <span>{item.detail}</span>
+                  </div>
+                  <time>{item.time || getTimeAgo(item.created_at)}</time>
+                </article>
+              ))
+            )}
           </div>
 
           <div className="admin-stats-strip">
