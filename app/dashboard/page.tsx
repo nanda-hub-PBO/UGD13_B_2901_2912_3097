@@ -10,6 +10,7 @@ export const metadata = {
 }
 
 export default async function DashboardPage() {
+  await new Promise((resolve) => setTimeout(resolve, 500))
 
 
   const cards = [

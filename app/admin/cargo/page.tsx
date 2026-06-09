@@ -7,6 +7,7 @@ export const metadata = {
 }
 
 export default async function AdminCargoPage() {
+  await new Promise((resolve) => setTimeout(resolve, 500))
 
 
   return <AdminWrapper mode="cargo" />
