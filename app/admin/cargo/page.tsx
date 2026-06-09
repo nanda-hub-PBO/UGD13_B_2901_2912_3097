@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Kelola data kargo dan pengiriman.',
 }
 
-export default function AdminCargoPage() {
+export default async function AdminCargoPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <AdminWrapper mode="cargo" />
 }

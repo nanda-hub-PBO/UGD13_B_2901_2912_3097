@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Real-time vessel and cargo monitoring on the map.',
 }
 
-export default function MapPage() {
+export default async function MapPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <MapView />
 }

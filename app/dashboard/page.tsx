@@ -8,7 +8,9 @@ export const metadata = {
   description: 'Dashboard Utama Operator dan Monitoring Aktivitas Kapal/Kargo.',
 }
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   const cards = [
     { label: 'Total Kapal', value: vessels.length, icon: 'fleet', tone: 'violet' },
     { label: 'En Route', value: countByStatus('En Route'), icon: 'analytics', tone: 'green' },

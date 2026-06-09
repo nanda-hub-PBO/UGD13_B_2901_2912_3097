@@ -50,11 +50,25 @@ function formatRupiah(amount: number) {
 export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const [query, setQuery] = useState('')
   const [users, setUsers] = useState(initialUsers)
+  const [localActivityItems, setLocalActivityItems] = useState(activityItems)
+
+  const addActivity = (title: string, detail: string, type: string = 'action') => {
+    const newItem = {
+      id: Date.now(),
+      type,
+      title,
+      actor: 'Admin',
+      detail,
+      time: 'Baru saja',
+    }
+    setLocalActivityItems((prev) => [newItem, ...prev].slice(0, 50))
+  }
   const [requestedPage, setRequestedPage] = useState(1)
   const [formMode, setFormMode] = useState('add')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formState, setFormState] = useState<any>({
     id: '',
     name: '',
@@ -88,6 +102,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const [vehicleRequestedPage, setVehicleRequestedPage] = useState(1)
   const [vehicleError, setVehicleError] = useState('')
   const [vehicleFormError, setVehicleFormError] = useState('')
+  const [vehicleFieldErrors, setVehicleFieldErrors] = useState<Record<string, string>>({})
   const [vehicleFeedback, setVehicleFeedback] = useState('')
   const [isVehicleLoading, setIsVehicleLoading] = useState(false)
   const [vehicleFormMode, setVehicleFormMode] = useState('add')
@@ -271,18 +286,24 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
 
   const handleDeleteUser = (id) => {
     setUsers((current) => current.filter((user) => user.id !== id))
+    addActivity('User Deleted', `User ${id} was removed from the system`, 'alert')
   }
 
   const closeUserForm = () => {
     setIsFormOpen(false)
     setSelectedUserId(null)
     setFormError('')
+    setFieldErrors({})
   }
 
   const handleFormChange = (field, value) => {
     setFormState((current) => ({
       ...current,
       [field]: value,
+    }))
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: '',
     }))
   }
 
@@ -293,22 +314,27 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     const trimmedEmail = formState.email.trim().toLowerCase()
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-    if (!trimmedName || !trimmedEmail) {
-      setFormError('Nama dan email wajib diisi.')
-      return
+    const newErrors: Record<string, string> = {}
+    if (!trimmedName) {
+      newErrors.name = 'Wajib diisi.'
+    } else if (!lettersOnlyPattern.test(trimmedName)) {
+      newErrors.name = 'Nama hanya boleh berisi huruf dan spasi.'
+    }
+    
+    if (!trimmedEmail) {
+      newErrors.email = 'Wajib diisi.'
+    } else if (!trimmedEmail.includes('@')) {
+      newErrors.email = 'Email harus memiliki @.'
+    } else if (!emailPattern.test(trimmedEmail)) {
+      newErrors.email = 'Format email tidak valid.'
+    } else if (users.some((user) => user.email.toLowerCase() === trimmedEmail && user.id !== selectedUserId)) {
+      newErrors.email = 'Email sudah dipakai user lain.'
     }
 
-    if (!emailPattern.test(trimmedEmail)) {
-      setFormError('Format email tidak valid.')
-      return
-    }
-
-    const hasDuplicateEmail = users.some(
-      (user) => user.email.toLowerCase() === trimmedEmail && user.id !== selectedUserId
-    )
-
-    if (hasDuplicateEmail) {
-      setFormError('Email sudah dipakai user lain.')
+    if (Object.keys(newErrors).length > 0) {
+      const isCompletelyEmpty = Object.values(newErrors).every((err) => err === 'Wajib diisi.')
+      setFieldErrors(newErrors)
+      setFormError(isCompletelyEmpty ? 'Beberapa kolom wajib diisi.' : 'Periksa kembali kolom yang diisi.')
       return
     }
 
@@ -321,6 +347,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
           email: trimmedEmail,
         },
       ])
+      addActivity('New User Added', `User ${trimmedName} was added to the system`, 'action')
     } else {
       setUsers((current) =>
         current.map((user) =>
@@ -333,6 +360,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
             : user
         )
       )
+      addActivity('User Updated', `User ${trimmedName} details were updated`, 'action')
     }
 
     closeUserForm()
@@ -391,7 +419,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const handleCargoFormChange = (field, value) => {
     setCargoFormState((current) => ({
       ...current,
-      [field]: cleanCargoFormValue(field, value),
+      [field]: value,
     }))
     setCargoFieldErrors((current) => ({
       ...current,
@@ -419,74 +447,49 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
 
     const newErrors: Record<string, string> = {}
     if (!cargoFormState.shippingDate) newErrors.shippingDate = 'Wajib diisi.'
+    
     if (!trimmedSenderName) newErrors.senderName = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedSenderName)) newErrors.senderName = 'Nama pengirim hanya boleh berisi huruf dan spasi.'
+
     if (!trimmedReceiverName) newErrors.receiverName = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedReceiverName)) newErrors.receiverName = 'Nama penerima hanya boleh berisi huruf dan spasi.'
+    else if (trimmedSenderName.toLowerCase() === trimmedReceiverName.toLowerCase()) newErrors.receiverName = 'Nama pengirim dan nama penerima tidak boleh sama.'
+
     if (!trimmedItemName) newErrors.itemName = 'Wajib diisi.'
-    if (!trimmedPhoneNumber) newErrors.phoneNumber = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedItemName)) newErrors.itemName = 'Nama barang hanya boleh berisi huruf dan spasi.'
+
+    if (!trimmedPhoneNumber || !trimmedPhoneNumber.startsWith('08')) newErrors.phoneNumber = 'Wajib berawalan 08'
+    else if (!digitsOnlyPattern.test(trimmedPhoneNumber)) newErrors.phoneNumber = 'Nomor telepon hanya boleh berisi angka.'
+    else if (trimmedPhoneNumber.length < 10 || trimmedPhoneNumber.length > 13) newErrors.phoneNumber = 'Nomor telepon harus 10-13 digit.'
+
     if (!trimmedOriginCity) newErrors.originCity = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedOriginCity)) newErrors.originCity = 'Kota asal hanya boleh berisi huruf dan spasi.'
+
     if (!trimmedDestinationCity) newErrors.destinationCity = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedDestinationCity)) newErrors.destinationCity = 'Kota tujuan hanya boleh berisi huruf dan spasi.'
+    else if (trimmedOriginCity.toLowerCase() === trimmedDestinationCity.toLowerCase()) newErrors.destinationCity = 'Kota asal dan tujuan tidak boleh sama.'
+
     if (!trimmedItemType) newErrors.itemType = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedItemType)) newErrors.itemType = 'Jenis barang hanya boleh berisi huruf dan spasi.'
+
+    if (!trimmedVehicleType) newErrors.vehicleType = 'Wajib diisi.'
+    else if (!lettersOnlyPattern.test(trimmedVehicleType)) newErrors.vehicleType = 'Jenis kendaraan hanya boleh berisi huruf dan spasi.'
+
     if (!trimmedItemWeight) newErrors.itemWeight = 'Wajib diisi.'
+    else if (!decimalNumberPattern.test(trimmedItemWeight)) newErrors.itemWeight = 'Berat barang hanya boleh berisi angka.'
+    else if (!Number.isFinite(itemWeight) || itemWeight <= 0) newErrors.itemWeight = 'Berat barang harus lebih dari 0.'
+
     if (!trimmedShippingPrice) newErrors.shippingPrice = 'Wajib diisi.'
+    else if (!digitsOnlyPattern.test(trimmedShippingPrice)) newErrors.shippingPrice = 'Harga pengiriman hanya boleh berisi angka.'
+    else if (!Number.isFinite(shippingPrice) || shippingPrice <= 0) newErrors.shippingPrice = 'Harga pengiriman harus lebih dari 0.'
 
     if (Object.keys(newErrors).length > 0) {
+      const isCompletelyEmpty = Object.values(newErrors).every(
+        (err) => err === 'Wajib diisi.' || err === 'Wajib berawalan 08'
+      )
+
       setCargoFieldErrors(newErrors)
-      setCargoFormError('Beberapa kolom wajib diisi.')
-      return
-    }
-
-    const invalidLetterField = [
-      [trimmedSenderName, 'Nama pengirim'],
-      [trimmedReceiverName, 'Nama penerima'],
-      [trimmedOriginCity, 'Kota asal'],
-      [trimmedDestinationCity, 'Kota tujuan'],
-      [trimmedItemType, 'Jenis barang'],
-      [trimmedItemName, 'Nama barang'],
-      [trimmedVehicleType, 'Jenis kendaraan'],
-    ].find(([value]) => !lettersOnlyPattern.test(value))
-
-    if (invalidLetterField) {
-      setCargoFormError(`${invalidLetterField[1]} hanya boleh berisi huruf dan spasi.`)
-      return
-    }
-
-    if (trimmedSenderName.toLowerCase() === trimmedReceiverName.toLowerCase()) {
-      setCargoFormError('Nama pengirim dan nama penerima tidak boleh sama.')
-      return
-    }
-
-    if (!digitsOnlyPattern.test(trimmedPhoneNumber)) {
-      setCargoFormError('Nomor telepon hanya boleh berisi angka.')
-      return
-    }
-
-    if (!trimmedPhoneNumber.startsWith('08') || trimmedPhoneNumber.length < 10 || trimmedPhoneNumber.length > 13) {
-      setCargoFormError('Nomor telepon harus diawali dengan \'08\' dan terdiri dari 10 hingga 13 digit.')
-      return
-    }
-
-    if (trimmedOriginCity.toLowerCase() === trimmedDestinationCity.toLowerCase()) {
-      setCargoFormError('Kota asal dan kota tujuan tidak boleh sama.')
-      return
-    }
-
-    if (!decimalNumberPattern.test(trimmedItemWeight)) {
-      setCargoFormError('Berat barang hanya boleh berisi angka. Gunakan koma atau titik untuk desimal.')
-      return
-    }
-
-    if (!Number.isFinite(itemWeight) || itemWeight <= 0) {
-      setCargoFormError('Berat barang harus berupa angka yang valid dan lebih dari 0.')
-      return
-    }
-
-    if (!digitsOnlyPattern.test(trimmedShippingPrice)) {
-      setCargoFormError('Harga pengiriman hanya boleh berisi angka.')
-      return
-    }
-
-    if (!Number.isFinite(shippingPrice) || shippingPrice <= 0) {
-      setCargoFormError('Harga pengiriman harus berupa angka yang valid dan lebih besar dari 0.')
+      setCargoFormError(isCompletelyEmpty ? 'Beberapa kolom wajib diisi.' : 'Periksa kembali kolom yang diisi.')
       return
     }
 
@@ -530,6 +533,11 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
           ? `Data cargo ${data.item.resi} berhasil ditambahkan.`
           : `Data cargo ${data.item.resi} berhasil diperbarui.`
       )
+      addActivity(
+        cargoFormMode === 'add' ? 'Cargo Added' : 'Cargo Updated',
+        `Cargo ${data.item.resi} was ${cargoFormMode === 'add' ? 'added' : 'updated'}`,
+        'action'
+      )
       closeCargoForm()
     } catch (error) {
       setCargoFormError(error.message || (cargoFormMode === 'add' ? 'Gagal menambahkan data cargo.' : 'Gagal memperbarui data cargo.'))
@@ -549,6 +557,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
 
       setCargoItems((current) => current.filter((item) => item.id !== id))
       setCargoFeedback(`Data cargo ${id} berhasil dihapus.`)
+      addActivity('Cargo Deleted', `Cargo ${id} was deleted`, 'alert')
     } catch (error) {
       setCargoError(error.message || 'Gagal menghapus data cargo.')
     }
@@ -586,12 +595,17 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const closeVehicleForm = () => {
     setIsVehicleFormOpen(false)
     setVehicleFormError('')
+    setVehicleFieldErrors({})
   }
 
   const handleVehicleFormChange = (field, value) => {
     setVehicleFormState((current) => ({
       ...current,
-      [field]: cleanVehicleFormValue(field, value),
+      [field]: value,
+    }))
+    setVehicleFieldErrors((current) => ({
+      ...current,
+      [field]: '',
     }))
   }
 
@@ -602,18 +616,30 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     const trimmedCode = (vehicleFormState.code || '').trim().toUpperCase()
     const trimmedCapacity = (vehicleFormState.capacity || '').trim()
 
-    if (!trimmedName || !trimmedCode || !trimmedCapacity) {
-      setVehicleFormError('Semua data kendaraan wajib diisi.')
-      return
+    const newErrors: Record<string, string> = {}
+    
+    if (!trimmedName) {
+      newErrors.name = 'Wajib diisi.'
+    } else if (!lettersOnlyPattern.test(trimmedName)) {
+      newErrors.name = 'Nama kendaraan hanya boleh berisi huruf dan spasi.'
+    }
+    
+    if (!trimmedCode) {
+      newErrors.code = 'Wajib diisi.'
+    } else if (!vehicleCodePattern.test(trimmedCode)) {
+      newErrors.code = 'Kode kendaraan harus berisi gabungan huruf dan angka. Contoh: VH-003.'
+    }
+    
+    if (!trimmedCapacity) {
+      newErrors.capacity = 'Wajib diisi.'
+    } else if (!vehicleCapacityPattern.test(trimmedCapacity)) {
+      newErrors.capacity = 'Kapasitas muatan harus berisi gabungan angka dan huruf. Contoh: 2 Ton.'
     }
 
-    if (!vehicleCodePattern.test(trimmedCode)) {
-      setVehicleFormError('Kode kendaraan harus berisi gabungan huruf dan angka. Contoh: VH-003.')
-      return
-    }
-
-    if (!vehicleCapacityPattern.test(trimmedCapacity)) {
-      setVehicleFormError('Kapasitas muatan harus berisi gabungan angka dan huruf. Contoh: 2 Ton.')
+    if (Object.keys(newErrors).length > 0) {
+      const isCompletelyEmpty = Object.values(newErrors).every((err) => err === 'Wajib diisi.')
+      setVehicleFieldErrors(newErrors)
+      setVehicleFormError(isCompletelyEmpty ? 'Beberapa kolom wajib diisi.' : 'Periksa kembali kolom yang diisi.')
       return
     }
 
@@ -648,6 +674,11 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
           ? `Data kendaraan ${data.item.code} berhasil ditambahkan.`
           : `Data kendaraan ${data.item.code} berhasil diperbarui.`
       )
+      addActivity(
+        vehicleFormMode === 'add' ? 'Vehicle Added' : 'Vehicle Updated',
+        `Vehicle ${data.item.code} was ${vehicleFormMode === 'add' ? 'added' : 'updated'}`,
+        'action'
+      )
       closeVehicleForm()
     } catch (error) {
       setVehicleFormError(error.message || (vehicleFormMode === 'add' ? 'Gagal menambahkan data kendaraan.' : 'Gagal memperbarui data kendaraan.'))
@@ -667,17 +698,18 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
 
       setVehicles((current) => current.filter((item) => item.id !== id))
       setVehicleFeedback(`Data kendaraan ${id} berhasil dihapus.`)
+      addActivity('Vehicle Deleted', `Vehicle ${id} was deleted`, 'alert')
     } catch (error) {
       setVehicleError(error.message || 'Gagal menghapus data kendaraan.')
     }
   }
 
   const liveStats = {
-    login: activityItems.filter((item) => item.type === 'login').length,
-    logout: activityItems.filter((item) => item.type === 'logout').length,
-    shift: activityItems.filter((item) => item.type === 'shift').length,
-    action: activityItems.filter((item) => item.type === 'action').length,
-    alert: activityItems.filter((item) => item.type === 'alert').length,
+    login: localActivityItems.filter((item) => item.type === 'login').length,
+    logout: localActivityItems.filter((item) => item.type === 'logout').length,
+    shift: localActivityItems.filter((item) => item.type === 'shift').length,
+    action: localActivityItems.filter((item) => item.type === 'action').length,
+    alert: localActivityItems.filter((item) => item.type === 'alert').length,
   }
 
   return (
@@ -833,20 +865,24 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                       <input
                         type="text"
                         value={formState.name}
+                        style={{ borderColor: fieldErrors.name ? '#ff4d4d' : undefined }}
                         onChange={(event) => handleFormChange('name', event.target.value)}
                         placeholder="Masukkan nama user"
                         required
                       />
+                    {fieldErrors.name && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{fieldErrors.name}</span>}
                     </label>
                     <label className="admin-form-field">
                       <span>Email</span>
                       <input
                         type="email"
                         value={formState.email}
+                        style={{ borderColor: fieldErrors.email ? '#ff4d4d' : undefined }}
                         onChange={(event) => handleFormChange('email', event.target.value)}
                         placeholder="nama@tessera.com"
                         required
                       />
+                    {fieldErrors.email && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{fieldErrors.email}</span>}
                     </label>
                     <label className="admin-form-field">
                       <span>Role</span>
@@ -1225,7 +1261,8 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                     </label>
                     <label className="admin-form-field">
                       <span>Nama Kendaraan</span>
-                      <input type="text" value={vehicleFormState.name} onChange={(event) => handleVehicleFormChange('name', event.target.value)} required />
+                      <input type="text" value={vehicleFormState.name} style={{ borderColor: vehicleFieldErrors.name ? '#ff4d4d' : undefined }} onChange={(event) => handleVehicleFormChange('name', event.target.value)} required />
+                    {vehicleFieldErrors.name && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vehicleFieldErrors.name}</span>}
                     </label>
                     <label className="admin-form-field">
                       <span>Jenis Kendaraan</span>
@@ -1240,10 +1277,12 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                       <input
                         type="text"
                         value={vehicleFormState.code}
+                        style={{ borderColor: vehicleFieldErrors.code ? '#ff4d4d' : undefined }}
                         onChange={(event) => handleVehicleFormChange('code', event.target.value)}
                         placeholder="VH-003"
                         required
                       />
+                    {vehicleFieldErrors.code && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vehicleFieldErrors.code}</span>}
                     </label>
                     <label className="admin-form-field">
                       <span>Kapasitas Muatan</span>
@@ -1251,10 +1290,12 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                         type="text"
                         inputMode="text"
                         value={vehicleFormState.capacity}
+                        style={{ borderColor: vehicleFieldErrors.capacity ? '#ff4d4d' : undefined }}
                         onChange={(event) => handleVehicleFormChange('capacity', event.target.value)}
                         placeholder="2 Ton"
                         required
                       />
+                    {vehicleFieldErrors.capacity && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vehicleFieldErrors.capacity}</span>}
                     </label>
                     <label className="admin-form-field">
                       <span>Status Kendaraan</span>
@@ -1300,7 +1341,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
           </div>
 
           <div className="activity-list">
-            {activityItems.map((item) => (
+            {localActivityItems.map((item) => (
               <article key={item.id} className="activity-card">
                 <div className={`activity-icon ${item.type}`}>
                   <Icon

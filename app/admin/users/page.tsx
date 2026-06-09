@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Kelola data pengguna sistem.',
 }
 
-export default function AdminUsersPage() {
+export default async function AdminUsersPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <AdminWrapper mode="users" />
 }

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react'
 import Icon from './Icon'
 import NavSubmenu from './NavSubmenu'
 import NotificationPanel from './NotificationPanel'
@@ -39,6 +39,19 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
   const [loginError, setLoginError] = useState('')
   const [hoveredTab, setHoveredTab] = useState<string | null>(null)
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const isLoggingOutRef = useRef(false)
+
+  const handleMouseEnterTab = (tabId: string) => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current)
+    setHoveredTab(tabId)
+  }
+
+  const handleMouseLeaveTab = (tabId: string) => {
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredTab((current) => (current === tabId ? null : current))
+    }, 250)
+  }
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [notifications, setNotifications] = useState(initialNotifications)
 
@@ -81,11 +94,16 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!isAuthReady || isAuthenticated || pathname === '/') {
+      if (pathname === '/') isLoggingOutRef.current = false
       return
     }
+    // Only redirect if the path is actually one of our protected routes
+    if (!routeTab) return
+
+    if (isLoggingOutRef.current) return
     router.replace('/')
-    setIsLoginOpen(true)
-  }, [isAuthReady, isAuthenticated, pathname, router])
+    setTimeout(() => setIsLoginOpen(true), 0)
+  }, [isAuthReady, isAuthenticated, pathname, router, routeTab])
 
   useEffect(() => {
     if (!isLoginOpen) return undefined
@@ -168,6 +186,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }
 
   const handleLogout = () => {
+    isLoggingOutRef.current = true
     window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
     window.dispatchEvent(new Event(AUTH_EVENT))
     setHoveredTab(null)
@@ -203,8 +222,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
               <div
                 key={tab.id}
                 className="nav-item-wrap"
-                onMouseEnter={() => setHoveredTab(tab.id)}
-                onMouseLeave={() => setHoveredTab((current) => (current === tab.id ? null : current))}
+                onMouseEnter={() => handleMouseEnterTab(tab.id)}
+                onMouseLeave={() => handleMouseLeaveTab(tab.id)}
               >
                 <button
                   type="button"
@@ -264,8 +283,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
             )}
           </div>
         </header>
-
-        {(!isAuthenticated && pathname !== '/') ? null : children}
+        {(!isAuthenticated && pathname !== '/' && routeTab) ? null : children}
       </div>
 
       {isNotificationOpen ? (

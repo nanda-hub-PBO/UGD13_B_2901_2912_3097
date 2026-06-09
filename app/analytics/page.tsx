@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Laporan dan Metrik Kinerja Armada.',
 }
 
-export default function AnalyticsPage() {
+export default async function AnalyticsPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <AnalyticsView />
 }

@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Kelola armada kendaraan darat.',
 }
 
-export default function AdminVehiclesPage() {
+export default async function AdminVehiclesPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <AdminWrapper mode="vehicles" />
 }

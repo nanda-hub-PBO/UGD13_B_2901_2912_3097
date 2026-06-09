@@ -5,6 +5,8 @@ export const metadata = {
   description: 'Log aktivitas sistem.',
 }
 
-export default function AdminActivityPage() {
+export default async function AdminActivityPage() {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+
   return <AdminWrapper mode="activity" />
 }
