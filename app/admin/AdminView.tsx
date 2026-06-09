@@ -47,21 +47,55 @@ function formatRupiah(amount: number) {
   }).format(amount)
 }
 
+function getTimeAgo(dateString: string) {
+  if (!dateString) return 'Baru saja'
+  const date = new Date(dateString)
+  const now = new Date()
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+  
+  if (seconds < 60) return 'Baru saja'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hour ago`
+  const days = Math.floor(hours / 24)
+  return `${days} day ago`
+}
+
 export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const [query, setQuery] = useState('')
   const [users, setUsers] = useState(initialUsers)
-  const [localActivityItems, setLocalActivityItems] = useState(activityItems)
+  const [localActivityItems, setLocalActivityItems] = useState<any[]>([])
 
-  const addActivity = (title: string, detail: string, type: string = 'action') => {
-    const newItem = {
-      id: Date.now(),
-      type,
-      title,
-      actor: 'Admin',
-      detail,
-      time: 'Baru saja',
+  const fetchActivities = async () => {
+    try {
+      const response = await fetch('/api/activity')
+      const result = await parseApiResponse(response)
+      if (result && result.items) {
+        setLocalActivityItems(result.items)
+      }
+    } catch (error) {
+      console.error('Failed to fetch activity logs', error)
     }
-    setLocalActivityItems((prev) => [newItem, ...prev].slice(0, 50))
+  }
+
+  useEffect(() => {
+    fetchActivities()
+    const interval = setInterval(fetchActivities, 5000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const addActivity = async (title: string, detail: string, type: string = 'action') => {
+    try {
+      await fetch('/api/activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, title, actor: 'Admin', detail })
+      })
+      fetchActivities() // Re-fetch immediately to reflect change
+    } catch (error) {
+      console.error('Failed to post activity', error)
+    }
   }
   const [requestedPage, setRequestedPage] = useState(1)
   const [formMode, setFormMode] = useState('add')
@@ -1363,7 +1397,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                   <p>{item.actor}</p>
                   <span>{item.detail}</span>
                 </div>
-                <time>{item.time}</time>
+                <time>{item.time || getTimeAgo(item.created_at)}</time>
               </article>
             ))}
           </div>

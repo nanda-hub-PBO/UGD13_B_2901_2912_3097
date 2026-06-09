@@ -142,6 +142,18 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     if (matchedAccount) {
       setIsLoginOpen(false)
       setLoginError('')
+
+      fetch('/api/activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'login',
+          title: 'Logged in to system',
+          actor: matchedAccount.username,
+          detail: `${matchedAccount.role} masuk ke dashboard Tessera.`
+        })
+      }).catch(console.error)
+
       window.sessionStorage.setItem(
         AUTH_STORAGE_KEY,
         JSON.stringify({ isAuthenticated: true, role: matchedAccount.role })
@@ -187,6 +199,27 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
   const handleLogout = () => {
     isLoggingOutRef.current = true
+    
+    const authSessionString = window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+    let roleName = 'Sistem'
+    if (authSessionString) {
+      try {
+        const parsed = JSON.parse(authSessionString)
+        roleName = parsed.role === 'admin' ? 'Admin Tessera' : 'User Tessera'
+      } catch (e) {}
+    }
+
+    fetch('/api/activity', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'logout',
+        title: 'Logged out from system',
+        actor: roleName,
+        detail: 'Session ended from Tessera platform.'
+      })
+    }).catch(console.error)
+
     window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
     window.dispatchEvent(new Event(AUTH_EVENT))
     setHoveredTab(null)
