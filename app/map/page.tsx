@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic'
 import MapView from './MapView'
 
 export const metadata = {

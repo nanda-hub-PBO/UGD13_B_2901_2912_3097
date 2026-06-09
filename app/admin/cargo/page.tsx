@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic'
 import AdminWrapper from '../AdminWrapper'
 
 export const metadata = {

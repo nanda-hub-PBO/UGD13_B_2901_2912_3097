@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import Icon from '../components/Icon'
 import { vessels, statusColors } from '../lib/constants'

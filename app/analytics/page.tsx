@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic'
 import AnalyticsView from './AnalyticsView'
 
 export const metadata = {
