@@ -7,6 +7,7 @@ import Icon from './Icon'
 import NavSubmenu from './NavSubmenu'
 import NotificationPanel from './NotificationPanel'
 import LoginModal from './LoginModal'
+import DashboardLoading from '../dashboard/loading'
 
 import {
   tabs,
@@ -39,6 +40,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
   const [loginError, setLoginError] = useState('')
   const [hoveredTab, setHoveredTab] = useState<string | null>(null)
+  const [isManualNavigating, setIsManualNavigating] = useState(false)
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const isLoggingOutRef = useRef(false)
 
@@ -57,6 +59,12 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
   const { isAuthenticated, isAuthReady, userRole } = authState
   const currentTab = routeTab ?? 'company'
+
+  useEffect(() => {
+    if (pathname === '/dashboard') {
+      setIsManualNavigating(false)
+    }
+  }, [pathname])
 
   useEffect(() => {
     let title = 'Tessera Maritime'
@@ -160,6 +168,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       )
       window.dispatchEvent(new Event(AUTH_EVENT))
       if ((routeTab as any) === 'company' || !routeTab) {
+        setIsManualNavigating(true)
         router.push('/dashboard')
       }
       return
@@ -315,7 +324,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
             )}
           </div>
         </header>
-        {(!isAuthenticated && pathname !== '/' && routeTab) ? null : children}
+        {isManualNavigating ? <DashboardLoading /> : (!isAuthenticated && pathname !== '/' && routeTab) ? null : children}
       </div>
 
       {isNotificationOpen ? (
