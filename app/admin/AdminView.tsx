@@ -1381,13 +1381,13 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
             {isActivityLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <article key={`skel-${i}`} className="activity-card" style={{opacity: 0.7}}>
-                  <div className="activity-icon skeleton-element" style={{background: 'rgba(255,255,255,0.1)'}}></div>
+                  <div className="activity-icon dashboard-skeleton-avatar" style={{background: 'rgba(255,255,255,0.1)'}}></div>
                   <div className="activity-copy">
-                    <h3 className="skeleton-element skeleton-text" style={{width: '50%', marginBottom: '8px'}}></h3>
-                    <p className="skeleton-element skeleton-text" style={{width: '30%', marginBottom: '12px'}}></p>
-                    <span className="skeleton-element skeleton-text" style={{width: '70%'}}></span>
+                    <h3 className="dashboard-skeleton-line" style={{width: '50%', marginBottom: '8px'}}></h3>
+                    <p className="dashboard-skeleton-line" style={{width: '30%', marginBottom: '12px'}}></p>
+                    <span className="dashboard-skeleton-line" style={{width: '70%', marginBottom: 0}}></span>
                   </div>
-                  <div className="skeleton-element skeleton-text" style={{width: '60px'}}></div>
+                  <div className="dashboard-skeleton-line" style={{width: '60px', marginBottom: 0}}></div>
                 </article>
               ))
             ) : localActivityItems.length === 0 ? (

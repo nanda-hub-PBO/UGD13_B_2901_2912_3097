@@ -1,6 +1,6 @@
 export default function DashboardLoading() {
   return (
-    <section className="console-section dashboard-skeleton">
+    <section className="console-section">
       <div className="section-heading">
         <div className="dashboard-skeleton-line short" />
       </div>
