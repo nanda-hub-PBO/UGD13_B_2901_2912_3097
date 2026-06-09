@@ -8,11 +8,13 @@ export const metadata = {
   description: 'Sistem Manajemen Transportasi Laut dan Kargo Terintegrasi',
 }
 
-export default function RootLayout({ children }) {
+import PlatformLayout from './components/PlatformLayout'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="id" data-scroll-behavior="smooth">
       <body>
-        {children}
+        <PlatformLayout>{children}</PlatformLayout>
       </body>
     </html>
   )

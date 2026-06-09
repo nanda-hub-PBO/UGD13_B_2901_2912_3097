@@ -1,4 +1,4 @@
-import MaritimePlatform from './components/MaritimePlatform'
+import CompanyView from './components/CompanyView'
 
 export const metadata = {
   title: 'Tessera Maritime | Logistik & Kargo Laut Indonesia',
@@ -6,5 +6,5 @@ export const metadata = {
 }
 
 export default function Home() {
-  return <MaritimePlatform />
+  return <CompanyView />
 }

@@ -71,7 +71,7 @@ export default function CargoTable() {
             <tbody>
               {cargo.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className={styles.noData}>
+                  <td colSpan={9} className={styles.noData}>
                     Tidak ada data cargo
                   </td>
                 </tr>

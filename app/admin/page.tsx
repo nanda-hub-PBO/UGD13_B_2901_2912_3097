@@ -1,10 +1,10 @@
-import MaritimePlatform from '../components/MaritimePlatform'
+import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: 'Admin Panel',
+  title: 'Admin Panel | Tessera Maritime',
   description: 'User management, activity logs, cargo data, and vehicle fleet administrative controls.',
 }
 
 export default function AdminPage() {
-  return <MaritimePlatform />
+  redirect('/admin/users')
 }

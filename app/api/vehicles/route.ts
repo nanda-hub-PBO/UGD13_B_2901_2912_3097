@@ -26,7 +26,7 @@ function validateVehiclePayload(payload, mode) {
     return { error: 'Format data kendaraan tidak valid. Kirim data dalam bentuk JSON.' }
   }
 
-  const values = {
+  const values: any = {
     id: cleanText(payload.id),
     name: cleanText(payload.name),
     type: cleanText(payload.type),
