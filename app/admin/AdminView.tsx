@@ -21,31 +21,10 @@ import {
   parseApiResponse,
   cleanCargoFormValue,
   cleanVehicleFormValue,
+  getWorkflowStatusTone,
 } from '../lib/utils'
 
-function getWorkflowStatusTone(status: string) {
-  switch (status) {
-    case 'Selesai':
-    case 'Sampai Tujuan':
-      return 'green'
-    case 'Dalam Pengiriman':
-      return 'blue'
-    case 'Diproses':
-      return 'violet'
-    case 'Pending':
-      return 'yellow'
-    default:
-      return 'red'
-  }
-}
 
-function formatRupiah(amount: number) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
 
 function getTimeAgo(dateString: string) {
   if (!dateString) return 'Baru saja'
@@ -64,7 +43,8 @@ function getTimeAgo(dateString: string) {
 
 export default function AdminView({ adminMode, onAdminModeChange }: any) {
   const [query, setQuery] = useState('')
-  const [users, setUsers] = useState(initialUsers)
+  const [users, setUsers] = useState<any[]>([])
+  const [isUserLoading, setIsUserLoading] = useState(false)
   const [localActivityItems, setLocalActivityItems] = useState<any[]>([])
   const [isActivityLoading, setIsActivityLoading] = useState(true)
 
@@ -113,27 +93,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     role: 'Operator',
     status: 'Active',
   })
-  const [cargoQuery, setCargoQuery] = useState('')
-  const [cargoItems, setCargoItems] = useState<any[]>([])
-  const [cargoRequestedPage, setCargoRequestedPage] = useState(1)
-  const [cargoError, setCargoError] = useState('')
-  const [cargoFormError, setCargoFormError] = useState('')
-  const [cargoFeedback, setCargoFeedback] = useState('')
-  const [isCargoLoading, setIsCargoLoading] = useState(false)
-  const [cargoFormMode, setCargoFormMode] = useState('add')
-  const [isCargoFormOpen, setIsCargoFormOpen] = useState(false)
-  const [cargoFieldErrors, setCargoFieldErrors] = useState<Record<string, string>>({})
-  const [cargoFormState, setCargoFormState] = useState<any>({
-    id: '',
-    resi: '',
-    senderName: '',
-    receiverName: '',
-    itemName: '',
-    deliveryStatus: 'Diproses',
-    itemStatus: 'Pending',
-    transactionStatus: 'Pending',
-    shippingPrice: '',
-  })
+
   const [vehicleQuery, setVehicleQuery] = useState('')
   const [vehicles, setVehicles] = useState<any[]>([])
   const [vehicleRequestedPage, setVehicleRequestedPage] = useState(1)
@@ -153,6 +113,20 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     status: 'Diproses',
   })
 
+  const [vesselQuery, setVesselQuery] = useState('')
+  const [vessels, setVessels] = useState<any[]>([])
+  const [routes, setRoutes] = useState<any[]>([])
+  const [vesselRequestedPage, setVesselRequestedPage] = useState(1)
+  const [vesselError, setVesselError] = useState('')
+  const [vesselFormError, setVesselFormError] = useState('')
+  const [vesselFieldErrors, setVesselFieldErrors] = useState<Record<string, string>>({})
+  const [vesselFeedback, setVesselFeedback] = useState('')
+  const [isVesselLoading, setIsVesselLoading] = useState(false)
+  const [vesselFormMode, setVesselFormMode] = useState('add')
+  const [isVesselFormOpen, setIsVesselFormOpen] = useState(false)
+  const [vesselFormState, setVesselFormState] = useState<any>({
+    id: '', name: '', type: 'Cargo', status: 'In Port', route_id: '', eta: '', captain: '', location: '', speed: '0 knots', x: 50, y: 50
+  })
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
       const search = query.toLowerCase()
@@ -188,13 +162,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     )
   }, [vehicleQuery, vehicles])
 
-  const cargoPageSize = 4
-  const cargoTotalPages = Math.max(1, Math.ceil(cargoItems.length / cargoPageSize))
-  const cargoCurrentPage = Math.min(cargoRequestedPage, cargoTotalPages)
-  const paginatedCargo = useMemo(() => {
-    const startIndex = (cargoCurrentPage - 1) * cargoPageSize
-    return cargoItems.slice(startIndex, startIndex + cargoPageSize)
-  }, [cargoCurrentPage, cargoItems, cargoPageSize])
+
 
   const vehiclePageSize = 4
   const vehicleTotalPages = Math.max(1, Math.ceil(filteredVehicles.length / vehiclePageSize))
@@ -204,46 +172,34 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     return filteredVehicles.slice(startIndex, startIndex + vehiclePageSize)
   }, [filteredVehicles, vehicleCurrentPage, vehiclePageSize])
 
-  useEffect(() => {
-    let ignore = false
+  const filteredVessels = useMemo(() => {
+    const search = vesselQuery.trim().toLowerCase()
+    if (!search) return vessels
+    return vessels.filter((vessel) =>
+      [vessel.name, vessel.type, vessel.status, vessel.captain, vessel.id].some((value) =>
+        value?.toLowerCase().includes(search)
+      )
+    )
+  }, [vesselQuery, vessels])
 
-    async function loadCargo() {
-      setIsCargoLoading(true)
-      setCargoError('')
+  const vesselPageSize = 4
+  const vesselTotalPages = Math.max(1, Math.ceil(filteredVessels.length / vesselPageSize))
+  const vesselCurrentPage = Math.min(vesselRequestedPage, vesselTotalPages)
+  const paginatedVessels = useMemo(() => {
+    const startIndex = (vesselCurrentPage - 1) * vesselPageSize
+    return filteredVessels.slice(startIndex, startIndex + vesselPageSize)
+  }, [filteredVessels, vesselCurrentPage, vesselPageSize])
 
-      try {
-        const response = await fetch(`/api/cargo?query=${encodeURIComponent(cargoQuery)}`, {
-          cache: 'no-store',
-        })
+  const [activityRequestedPage, setActivityRequestedPage] = useState(1)
+  const activityPageSize = 5
+  const activityTotalPages = Math.max(1, Math.ceil(localActivityItems.length / activityPageSize))
+  const activityCurrentPage = Math.min(activityRequestedPage, activityTotalPages)
+  const paginatedActivities = useMemo(() => {
+    const startIndex = (activityCurrentPage - 1) * activityPageSize
+    return localActivityItems.slice(startIndex, startIndex + activityPageSize)
+  }, [localActivityItems, activityCurrentPage, activityPageSize])
 
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}))
-          throw new Error(errorData.message || 'Gagal mengambil data cargo.')
-        }
 
-        const data = await parseApiResponse(response)
-
-        if (!ignore) {
-          setCargoItems(Array.isArray(data.items) ? data.items : [])
-        }
-      } catch (error) {
-        if (!ignore) {
-          setCargoError(error.message || 'Gagal mengambil data cargo.')
-          setCargoItems([])
-        }
-      } finally {
-        if (!ignore) {
-          setIsCargoLoading(false)
-        }
-      }
-    }
-
-    loadCargo()
-
-    return () => {
-      ignore = true
-    }
-  }, [cargoQuery])
 
   useEffect(() => {
     let ignore = false
@@ -279,7 +235,51 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
       }
     }
 
+    async function loadVessels() {
+      setIsVesselLoading(true)
+      setVesselError('')
+      try {
+        const response = await fetch('/api/vessels', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Gagal mengambil data kapal.')
+        const data = await parseApiResponse(response)
+        if (!ignore) setVessels(Array.isArray(data.items) ? data.items : [])
+      } catch (error: any) {
+        if (!ignore) {
+          setVesselError(error.message || 'Gagal mengambil data kapal.')
+          setVessels([])
+        }
+      } finally {
+        if (!ignore) setIsVesselLoading(false)
+      }
+    }
+
+    async function loadRoutes() {
+      try {
+        const response = await fetch('/api/routes', { cache: 'no-store' })
+        const data = await parseApiResponse(response)
+        if (!ignore && data.items) setRoutes(data.items)
+      } catch (error) {
+        console.error('Gagal mengambil routes', error)
+      }
+    }
+
+    async function loadUsers() {
+      setIsUserLoading(true)
+      try {
+        const response = await fetch('/api/users', { cache: 'no-store' })
+        const data = await parseApiResponse(response)
+        if (!ignore && data.items) setUsers(data.items)
+      } catch (error) {
+        console.error('Gagal mengambil users', error)
+      } finally {
+        if (!ignore) setIsUserLoading(false)
+      }
+    }
+
+    loadUsers()
     loadVehicles()
+    loadVessels()
+    loadRoutes()
 
     return () => {
       ignore = true
@@ -321,9 +321,16 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     setIsFormOpen(true)
   }
 
-  const handleDeleteUser = (id) => {
-    setUsers((current) => current.filter((user) => user.id !== id))
-    addActivity('User Deleted', `User ${id} was removed from the system`, 'alert')
+  const handleDeleteUser = async (id) => {
+    try {
+      const response = await fetch(`/api/users?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error('Gagal menghapus user.')
+      
+      setUsers((current) => current.filter((user) => user.id !== id))
+      addActivity('User Deleted', `User ${id} was removed from the system`, 'alert')
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   const closeUserForm = () => {
@@ -344,7 +351,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     }))
   }
 
-  const handleSubmitUserForm = (event) => {
+  const handleSubmitUserForm = async (event) => {
     event.preventDefault()
 
     const trimmedName = formState.name.trim()
@@ -375,230 +382,35 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
       return
     }
 
-    if (formMode === 'add') {
-      setUsers((current) => [
-        ...current,
-        {
+    try {
+      const response = await fetch('/api/users', {
+        method: formMode === 'add' ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           ...formState,
           name: trimmedName,
           email: trimmedEmail,
-        },
-      ])
-      addActivity('New User Added', `User ${trimmedName} was added to the system`, 'action')
-    } else {
-      setUsers((current) =>
-        current.map((user) =>
-          user.id === selectedUserId
-            ? {
-                ...formState,
-                name: trimmedName,
-                email: trimmedEmail,
-              }
-            : user
-        )
-      )
-      addActivity('User Updated', `User ${trimmedName} details were updated`, 'action')
-    }
-
-    closeUserForm()
-  }
-
-  const handleEditCargo = (item) => {
-    setCargoFormMode('edit')
-    setCargoFormError('')
-    setCargoFeedback('')
-    setCargoFormState({
-      ...item,
-      shippingPrice: String(item.shippingPrice ?? ''),
-    })
-    setIsCargoFormOpen(true)
-  }
-
-  const openAddCargoForm = () => {
-    const lastNumber = cargoItems.reduce((maxNumber, item) => {
-      const parsedNumber = Number.parseInt(item.id.replace(/\D/g, ''), 10)
-      return Number.isNaN(parsedNumber) ? maxNumber : Math.max(maxNumber, parsedNumber)
-    }, 0)
-    const nextNumber = lastNumber + 1
-
-    setCargoFormMode('add')
-    setCargoFormError('')
-    setCargoFeedback('')
-    setCargoFormState({
-      id: `C${String(nextNumber).padStart(3, '0')}`,
-      resi: `RESI-${String(Date.now()).slice(-6)}${String(nextNumber).padStart(3, '0')}`,
-      shippingDate: new Date().toISOString().split('T')[0],
-      senderName: '',
-      receiverName: '',
-      phoneNumber: '',
-      originCity: '',
-      destinationCity: '',
-      itemType: '',
-      itemName: '',
-      itemWeight: '',
-      deliveryStatus: 'Diproses',
-      itemStatus: 'Pending',
-      transactionStatus: 'Pending',
-      shippingPrice: '',
-      vehicleType: 'Truk Biasa',
-      shippingType: 'Biasa',
-      description: '',
-    })
-    setIsCargoFormOpen(true)
-  }
-
-  const closeCargoForm = () => {
-    setIsCargoFormOpen(false)
-    setCargoFormError('')
-    setCargoFieldErrors({})
-  }
-
-  const handleCargoFormChange = (field, value) => {
-    setCargoFormState((current) => ({
-      ...current,
-      [field]: value,
-    }))
-    setCargoFieldErrors((current) => ({
-      ...current,
-      [field]: '',
-    }))
-  }
-
-  const handleSubmitCargoForm = async (event) => {
-    event.preventDefault()
-
-    const trimmedResi = (cargoFormState.resi || '').trim()
-    const trimmedSenderName = (cargoFormState.senderName || '').trim()
-    const trimmedReceiverName = (cargoFormState.receiverName || '').trim()
-    const trimmedItemName = (cargoFormState.itemName || '').trim()
-    const trimmedPhoneNumber = (cargoFormState.phoneNumber || '').trim()
-    const trimmedOriginCity = (cargoFormState.originCity || '').trim()
-    const trimmedDestinationCity = (cargoFormState.destinationCity || '').trim()
-    const trimmedItemType = (cargoFormState.itemType || '').trim()
-    const trimmedVehicleType = (cargoFormState.vehicleType || '').trim()
-    const trimmedDescription = (cargoFormState.description || '').trim()
-    const trimmedItemWeight = String(cargoFormState.itemWeight || '').trim()
-    const trimmedShippingPrice = String(cargoFormState.shippingPrice || '').trim()
-    const itemWeight = Number(trimmedItemWeight.replace(',', '.'))
-    const shippingPrice = Number(trimmedShippingPrice)
-
-    const newErrors: Record<string, string> = {}
-    if (!cargoFormState.shippingDate) newErrors.shippingDate = 'Wajib diisi.'
-    
-    if (!trimmedSenderName) newErrors.senderName = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedSenderName)) newErrors.senderName = 'Nama pengirim hanya boleh berisi huruf dan spasi.'
-
-    if (!trimmedReceiverName) newErrors.receiverName = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedReceiverName)) newErrors.receiverName = 'Nama penerima hanya boleh berisi huruf dan spasi.'
-    else if (trimmedSenderName.toLowerCase() === trimmedReceiverName.toLowerCase()) newErrors.receiverName = 'Nama pengirim dan nama penerima tidak boleh sama.'
-
-    if (!trimmedItemName) newErrors.itemName = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedItemName)) newErrors.itemName = 'Nama barang hanya boleh berisi huruf dan spasi.'
-
-    if (!trimmedPhoneNumber || !trimmedPhoneNumber.startsWith('08')) newErrors.phoneNumber = 'Wajib berawalan 08'
-    else if (!digitsOnlyPattern.test(trimmedPhoneNumber)) newErrors.phoneNumber = 'Nomor telepon hanya boleh berisi angka.'
-    else if (trimmedPhoneNumber.length < 10 || trimmedPhoneNumber.length > 13) newErrors.phoneNumber = 'Nomor telepon harus 10-13 digit.'
-
-    if (!trimmedOriginCity) newErrors.originCity = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedOriginCity)) newErrors.originCity = 'Kota asal hanya boleh berisi huruf dan spasi.'
-
-    if (!trimmedDestinationCity) newErrors.destinationCity = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedDestinationCity)) newErrors.destinationCity = 'Kota tujuan hanya boleh berisi huruf dan spasi.'
-    else if (trimmedOriginCity.toLowerCase() === trimmedDestinationCity.toLowerCase()) newErrors.destinationCity = 'Kota asal dan tujuan tidak boleh sama.'
-
-    if (!trimmedItemType) newErrors.itemType = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedItemType)) newErrors.itemType = 'Jenis barang hanya boleh berisi huruf dan spasi.'
-
-    if (!trimmedVehicleType) newErrors.vehicleType = 'Wajib diisi.'
-    else if (!lettersOnlyPattern.test(trimmedVehicleType)) newErrors.vehicleType = 'Jenis kendaraan hanya boleh berisi huruf dan spasi.'
-
-    if (!trimmedItemWeight) newErrors.itemWeight = 'Wajib diisi.'
-    else if (!decimalNumberPattern.test(trimmedItemWeight)) newErrors.itemWeight = 'Berat barang hanya boleh berisi angka.'
-    else if (!Number.isFinite(itemWeight) || itemWeight <= 0) newErrors.itemWeight = 'Berat barang harus lebih dari 0.'
-
-    if (!trimmedShippingPrice) newErrors.shippingPrice = 'Wajib diisi.'
-    else if (!digitsOnlyPattern.test(trimmedShippingPrice)) newErrors.shippingPrice = 'Harga pengiriman hanya boleh berisi angka.'
-    else if (!Number.isFinite(shippingPrice) || shippingPrice <= 0) newErrors.shippingPrice = 'Harga pengiriman harus lebih dari 0.'
-
-    if (Object.keys(newErrors).length > 0) {
-      const isCompletelyEmpty = Object.values(newErrors).every(
-        (err) => err === 'Wajib diisi.' || err === 'Wajib berawalan 08'
-      )
-
-      setCargoFieldErrors(newErrors)
-      setCargoFormError(isCompletelyEmpty ? 'Beberapa kolom wajib diisi.' : 'Periksa kembali kolom yang diisi.')
-      return
-    }
-
-    try {
-      const response = await fetch('/api/cargo', {
-        method: cargoFormMode === 'add' ? 'POST' : 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...cargoFormState,
-          resi: trimmedResi,
-          senderName: trimmedSenderName,
-          receiverName: trimmedReceiverName,
-          phoneNumber: trimmedPhoneNumber,
-          originCity: trimmedOriginCity,
-          destinationCity: trimmedDestinationCity,
-          itemType: trimmedItemType,
-          itemName: trimmedItemName,
-          vehicleType: trimmedVehicleType,
-          itemWeight,
-          description: trimmedDescription,
-          shippingPrice,
         }),
       })
 
       const data = await parseApiResponse(response)
+      if (!response.ok) throw new Error(data.error || 'Gagal menyimpan user.')
 
-      if (!response.ok) {
-        throw new Error(data.message || (cargoFormMode === 'add' ? 'Gagal menambahkan data cargo.' : 'Gagal memperbarui data cargo.'))
+      if (formMode === 'add') {
+        setUsers((current) => [...current, data.item])
+        addActivity('New User Added', `User ${trimmedName} was added to the system`, 'action')
+      } else {
+        setUsers((current) => current.map((user) => (user.id === selectedUserId ? data.item : user)))
+        addActivity('User Updated', `User ${trimmedName} details were updated`, 'action')
       }
 
-      setCargoItems((current) =>
-        cargoFormMode === 'add'
-          ? [data.item, ...current]
-          : current.map((item) => (item.id === data.item.id ? data.item : item))
-      )
-      setCargoRequestedPage(1)
-      setCargoFeedback(
-        cargoFormMode === 'add'
-          ? `Data cargo ${data.item.resi} berhasil ditambahkan.`
-          : `Data cargo ${data.item.resi} berhasil diperbarui.`
-      )
-      addActivity(
-        cargoFormMode === 'add' ? 'Cargo Added' : 'Cargo Updated',
-        `Cargo ${data.item.resi} was ${cargoFormMode === 'add' ? 'added' : 'updated'}`,
-        'action'
-      )
-      closeCargoForm()
-    } catch (error) {
-      setCargoFormError(error.message || (cargoFormMode === 'add' ? 'Gagal menambahkan data cargo.' : 'Gagal memperbarui data cargo.'))
+      closeUserForm()
+    } catch (error: any) {
+      setFormError(error.message)
     }
   }
 
-  const handleDeleteCargo = async (id) => {
-    try {
-      const response = await fetch(`/api/cargo?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      })
-      const data = await parseApiResponse(response)
 
-      if (!response.ok) {
-        throw new Error(data.message || 'Gagal menghapus data cargo.')
-      }
-
-      setCargoItems((current) => current.filter((item) => item.id !== id))
-      setCargoFeedback(`Data cargo ${id} berhasil dihapus.`)
-      addActivity('Cargo Deleted', `Cargo ${id} was deleted`, 'alert')
-    } catch (error) {
-      setCargoError(error.message || 'Gagal menghapus data cargo.')
-    }
-  }
 
   const handleEditVehicle = (vehicle) => {
     setVehicleFormMode('edit')
@@ -741,6 +553,166 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
     }
   }
 
+  const openAddVesselForm = () => {
+    const nextId = `V${String(vessels.reduce((max, v) => Math.max(max, parseInt(v.id?.replace(/\D/g, '') || '0', 10) || 0), 0) + 1).padStart(3, '0')}`
+    setVesselFormMode('add')
+    setVesselFormError('')
+    setVesselFieldErrors({})
+    setVesselFormState({ id: nextId, name: '', type: 'Cargo', status: 'En Route', route_id: routes[0]?.id || '', eta: '', captain: '', location: '', speed: '', x: 50, y: 50 })
+    setIsVesselFormOpen(true)
+  }
+
+  const handleEditVessel = (id: string) => {
+    const vessel = vessels.find((v) => v.id === id)
+    if (!vessel) return
+    setVesselFormMode('edit')
+    setVesselFormError('')
+    setVesselFieldErrors({})
+    setVesselFormState({ 
+      ...vessel,
+      captain: vessel.captain ? vessel.captain.replace(/^(?:Capt\.?\s*)/i, '') : ''
+    })
+    setIsVesselFormOpen(true)
+  }
+
+  const closeVesselForm = () => {
+    setIsVesselFormOpen(false)
+  }
+
+  const handleVesselFormChange = (field: string, value: string | number) => {
+    setVesselFormState((current: any) => {
+      const newState = { ...current, [field]: value }
+      if (field === 'status') {
+        if (value === 'In Port') {
+          newState.eta = 'Docked'
+          newState.speed = '0 kn'
+        } else if (current.eta === 'Docked') {
+          newState.eta = ''
+          if (current.speed === '0 kn') newState.speed = ''
+        }
+      }
+      return newState
+    })
+    setVesselFieldErrors((current: any) => {
+      const newErrors = { ...current, [field]: '' }
+      if (field === 'status' && value === 'In Port') {
+        newErrors.eta = ''
+        newErrors.speed = ''
+      }
+      return newErrors
+    })
+  }
+
+  const handleSubmitVesselForm = async (event: any) => {
+    event.preventDefault()
+    
+    const newErrors: any = {}
+    const lettersOnlyPattern = /^[a-zA-Z\s]+$/
+    const numbersOnlyPattern = /^\d+$/
+
+    const trimmedName = vesselFormState.name?.trim()
+    if (!trimmedName) {
+      newErrors.name = 'Wajib diisi.'
+    } else if (!lettersOnlyPattern.test(trimmedName)) {
+      newErrors.name = 'Hanya boleh berisi huruf dan spasi.'
+    }
+
+    let trimmedCaptain = vesselFormState.captain?.trim()
+    if (!trimmedCaptain) {
+      newErrors.captain = 'Wajib diisi.'
+    } else {
+      const captainMatch = trimmedCaptain.match(/^(?:Capt\.?\s*)?([a-zA-Z\s]+)$/i)
+      if (!captainMatch) {
+        newErrors.captain = 'Hanya boleh berisi huruf dan spasi.'
+      } else {
+        trimmedCaptain = `Capt. ${captainMatch[1].trim()}`
+        
+        if (trimmedName && trimmedName.toLowerCase() === captainMatch[1].trim().toLowerCase()) {
+          newErrors.name = 'Nama kapal tidak boleh sama dengan nama kapten.'
+          newErrors.captain = 'Nama kapten tidak boleh sama dengan nama kapal.'
+        }
+      }
+    }
+
+    const etaPattern = /^(\d+\s*(h|m|jam|menit|hours|mins)\s*)+$/i
+    const trimmedEta = vesselFormState.eta?.trim()
+    if (!trimmedEta) {
+      newErrors.eta = 'Wajib diisi.'
+    } else if (vesselFormState.status === 'In Port' && trimmedEta.toLowerCase() !== 'docked') {
+      newErrors.eta = 'Kapal di pelabuhan harus memiliki ETA "Docked".'
+    } else if (vesselFormState.status !== 'In Port' && trimmedEta.toLowerCase() === 'docked') {
+      newErrors.eta = 'Kapal yang berlayar tidak boleh memiliki ETA "Docked".'
+    } else if (trimmedEta.toLowerCase() !== 'docked' && !etaPattern.test(trimmedEta)) {
+      newErrors.eta = 'Harus menggunakan satuan waktu (contoh: 2h 30m atau 45 mins).'
+    }
+
+    if (!vesselFormState.location?.trim()) newErrors.location = 'Wajib diisi.'
+
+    let trimmedSpeed = vesselFormState.speed?.trim()
+    if (!trimmedSpeed) {
+      newErrors.speed = 'Wajib diisi.'
+    } else {
+      const speedMatch = trimmedSpeed.match(/^(\d+(?:\.\d+)?)\s*(?:kn|knots)?$/i)
+      if (!speedMatch) {
+        newErrors.speed = 'Hanya boleh berisi angka.'
+      } else {
+        trimmedSpeed = `${speedMatch[1]} kn`
+      }
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setVesselFieldErrors(newErrors)
+      const hasFormatError = Object.values(newErrors).some((err) => err !== 'Wajib diisi.')
+      if (hasFormatError) {
+        setVesselFormError('Periksa kembali kolom yang diisi.')
+      } else if (Object.keys(newErrors).length === 1) {
+        setVesselFormError('Ada kolom yang wajib diisi.')
+      } else {
+        setVesselFormError('Beberapa kolom wajib diisi.')
+      }
+      return
+    }
+
+    const payload = {
+      ...vesselFormState,
+      name: trimmedName,
+      captain: trimmedCaptain,
+      eta: trimmedEta,
+      speed: trimmedSpeed,
+    }
+
+    try {
+      const response = await fetch('/api/vessels', {
+        method: vesselFormMode === 'add' ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+
+      const data = await parseApiResponse(response)
+      if (!response.ok) throw new Error(data.message || 'Gagal menyimpan data kapal.')
+
+      setVessels((current) => vesselFormMode === 'add' ? [data.item, ...current] : current.map((item) => (item.id === data.item.id ? data.item : item)))
+      setVesselRequestedPage(1)
+      setVesselFeedback(`Data kapal ${data.item.name} berhasil disimpan.`)
+      addActivity(`Vessel ${vesselFormMode === 'add' ? 'Added' : 'Updated'}`, `Vessel ${data.item.name} was saved`, 'action')
+      closeVesselForm()
+    } catch (error: any) {
+      setVesselFormError(error.message)
+    }
+  }
+
+  const handleDeleteVessel = async (id: string) => {
+    try {
+      const response = await fetch(`/api/vessels?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error('Gagal menghapus data kapal.')
+      setVessels((current) => current.filter((item) => item.id !== id))
+      setVesselFeedback(`Data kapal ${id} berhasil dihapus.`)
+      addActivity('Vessel Deleted', `Vessel ${id} was deleted`, 'alert')
+    } catch (error: any) {
+      setVesselError(error.message)
+    }
+  }
+
   const liveStats = {
     login: localActivityItems.filter((item) => item.type === 'login').length,
     logout: localActivityItems.filter((item) => item.type === 'logout').length,
@@ -783,6 +755,14 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
         >
           <Icon name="fleet" />
           Kendaraan
+        </button>
+        <button
+          type="button"
+          className={`admin-switch ${adminMode === 'vessels' ? 'active' : ''}`}
+          onClick={() => onAdminModeChange('vessels')}
+        >
+          <Icon name="anchor" />
+          Armada Kapal
         </button>
       </div>
 
@@ -945,256 +925,6 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                     </button>
                     <button type="submit" className="admin-primary-button">
                       {formMode === 'add' ? 'Save User' : 'Update User'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : adminMode === 'cargo' ? (
-        <div className="panel-card admin-panel">
-          <div className="panel-header">
-            <div className="admin-title-row">
-              <span className="admin-title-icon">
-                <Icon name="ship" />
-              </span>
-              <div>
-                <h2>CARGO MANAGEMENT</h2>
-                <p>{cargoItems.length} data cargo dari database</p>
-              </div>
-            </div>
-            <button type="button" className="admin-add-button" onClick={openAddCargoForm}>
-              <Icon name="add-user" />
-              Add Cargo Data
-            </button>
-          </div>
-
-          <label className="search-field admin-search">
-            <Icon name="search" />
-            <input
-              type="text"
-              placeholder="Cari No Resi, Nama Pengirim, Nama Penerima, atau Nama Barang..."
-              value={cargoQuery}
-              onChange={(event) => {
-                setCargoQuery(event.target.value)
-                setCargoRequestedPage(1)
-                setCargoError('')
-                setCargoFeedback('')
-              }}
-            />
-          </label>
-
-          {cargoError ? <div className="admin-form-error">{cargoError}</div> : null}
-          {cargoFeedback ? <div className="empty-state admin-empty-state">{cargoFeedback}</div> : null}
-
-          <div className="table-wrap admin-table-wrap">
-            <table className="fleet-table admin-table">
-              <thead>
-                <tr>
-                  <th>NO RESI</th>
-                  <th>TANGGAL KIRIM</th>
-                  <th>PENGIRIM</th>
-                  <th>PENERIMA</th>
-                  <th>NO TELEPON</th>
-                  <th>KOTA ASAL</th>
-                  <th>KOTA TUJUAN</th>
-                  <th>JENIS BARANG</th>
-                  <th>NAMA BARANG</th>
-                  <th>BERAT (KG)</th>
-                  <th>HARGA/TARIF</th>
-                  <th>KENDARAAN</th>
-                  <th>JENIS PENGIRIMAN</th>
-                  <th>STATUS PENGIRIMAN</th>
-                  <th>STATUS BARANG</th>
-                  <th>STATUS TRANSAKSI</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedCargo.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.resi}</td>
-                    <td>{item.shippingDate || '-'}</td>
-                    <td>{item.senderName}</td>
-                    <td>{item.receiverName}</td>
-                    <td>{item.phoneNumber || '-'}</td>
-                    <td>{item.originCity || '-'}</td>
-                    <td>{item.destinationCity || '-'}</td>
-                    <td>{item.itemType || '-'}</td>
-                    <td>{item.itemName}</td>
-                    <td>{item.itemWeight || '-'}</td>
-                    <td>{formatRupiah(item.shippingPrice)}</td>
-                    <td>{item.vehicleType || '-'}</td>
-                    <td>{item.shippingType || '-'}</td>
-                    <td>
-                      <span className={`status-badge ${getWorkflowStatusTone(item.deliveryStatus)}`}>{item.deliveryStatus}</span>
-                    </td>
-                    <td>
-                      <span className={`status-badge ${getWorkflowStatusTone(item.itemStatus)}`}>{item.itemStatus}</span>
-                    </td>
-                    <td>
-                      <span className={`status-badge ${getWorkflowStatusTone(item.transactionStatus)}`}>{item.transactionStatus}</span>
-                    </td>
-                    <td>
-                      <div className="admin-actions">
-                        <button type="button" className="admin-action edit" onClick={() => handleEditCargo(item)} aria-label={`Edit ${item.resi}`}>
-                          <Icon name="edit" />
-                        </button>
-                        <button type="button" className="admin-action delete" onClick={() => handleDeleteCargo(item.id)} aria-label={`Delete ${item.resi}`}>
-                          <Icon name="delete" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <PaginationControls
-            currentPage={cargoCurrentPage}
-            totalPages={cargoTotalPages}
-            totalItems={cargoItems.length}
-            onPageChange={setCargoRequestedPage}
-          />
-
-          {!isCargoLoading && cargoItems.length === 0 ? (
-            <div className="empty-state admin-empty-state">Data cargo tidak ditemukan untuk keyword saat ini.</div>
-          ) : null}
-
-          {isCargoFormOpen ? (
-            <div className="admin-modal-backdrop" role="presentation" onClick={closeCargoForm}>
-              <div
-                className="admin-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="admin-cargo-form-title"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="panel-header compact admin-modal-header">
-                  <div>
-                    <h2 id="admin-cargo-form-title">{cargoFormMode === 'add' ? 'ADD CARGO DATA' : 'EDIT DATA CARGO'}</h2>
-                    <p>{cargoFormMode === 'add' ? 'Isi form untuk menambahkan data cargo baru ke database.' : 'Data lama otomatis ditampilkan dan bisa langsung diperbarui.'}</p>
-                  </div>
-                  <button type="button" className="icon-button admin-close-button" onClick={closeCargoForm} aria-label="Close cargo form">
-                    <Icon name="close" />
-                  </button>
-                </div>
-
-                <form className="admin-user-form" onSubmit={handleSubmitCargoForm} noValidate>
-                  <div className="admin-form-grid">
-                    <label className="admin-form-field">
-                      <span>Id Pengiriman / No Resi</span>
-                      <input type="text" value={cargoFormState.resi || cargoFormState.id} disabled />
-                    </label>
-                    <label className="admin-form-field">
-                      <span>Tanggal Kirim</span>
-                      <input type="date" value={cargoFormState.shippingDate || ''}  style={{ borderColor: cargoFieldErrors.shippingDate ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('shippingDate', event.target.value)} required />
-                    {cargoFieldErrors.shippingDate && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.shippingDate}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Nama Pengirim</span>
-                      <input type="text" value={cargoFormState.senderName}  style={{ borderColor: cargoFieldErrors.senderName ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('senderName', event.target.value)} required />
-                    {cargoFieldErrors.senderName && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.senderName}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Nama Penerima</span>
-                      <input type="text" value={cargoFormState.receiverName}  style={{ borderColor: cargoFieldErrors.receiverName ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('receiverName', event.target.value)} required />
-                    {cargoFieldErrors.receiverName && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.receiverName}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>No Telepon</span>
-                      <input type="tel" inputMode="numeric" value={cargoFormState.phoneNumber || ''}  style={{ borderColor: cargoFieldErrors.phoneNumber ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('phoneNumber', event.target.value)} required />
-                    {cargoFieldErrors.phoneNumber && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.phoneNumber}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Kota Asal</span>
-                      <input type="text" value={cargoFormState.originCity || ''}  style={{ borderColor: cargoFieldErrors.originCity ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('originCity', event.target.value)} required />
-                    {cargoFieldErrors.originCity && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.originCity}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Kota Tujuan</span>
-                      <input type="text" value={cargoFormState.destinationCity || ''}  style={{ borderColor: cargoFieldErrors.destinationCity ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('destinationCity', event.target.value)} required />
-                    {cargoFieldErrors.destinationCity && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.destinationCity}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Jenis Barang</span>
-                      <input type="text" value={cargoFormState.itemType || ''}  style={{ borderColor: cargoFieldErrors.itemType ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('itemType', event.target.value)} required />
-                    {cargoFieldErrors.itemType && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.itemType}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Nama Barang</span>
-                      <input type="text" value={cargoFormState.itemName}  style={{ borderColor: cargoFieldErrors.itemName ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('itemName', event.target.value)} required />
-                    {cargoFieldErrors.itemName && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.itemName}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Berat Barang (Kg)</span>
-                      <input type="text" inputMode="decimal" value={cargoFormState.itemWeight || ''}  style={{ borderColor: cargoFieldErrors.itemWeight ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('itemWeight', event.target.value)} required />
-                    {cargoFieldErrors.itemWeight && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.itemWeight}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Harga/Tarif Pengiriman</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={cargoFormState.shippingPrice}
-                         style={{ borderColor: cargoFieldErrors.shippingPrice ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('shippingPrice', event.target.value)}
-                        required
-                      />
-                    {cargoFieldErrors.shippingPrice && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.shippingPrice}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Jenis Kendaraan</span>
-                      <input type="text" value={cargoFormState.vehicleType || ''}  style={{ borderColor: cargoFieldErrors.vehicleType ? '#ff4d4d' : undefined }} onChange={(event) => handleCargoFormChange('vehicleType', event.target.value)} required />
-                    {cargoFieldErrors.vehicleType && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{cargoFieldErrors.vehicleType}</span>}
-</label>
-                    <label className="admin-form-field">
-                      <span>Jenis Pengiriman</span>
-                      <select value={cargoFormState.shippingType || 'Biasa'} onChange={(event) => handleCargoFormChange('shippingType', event.target.value)}>
-                        <option value="Biasa">Biasa</option>
-                        <option value="Cepat">Cepat</option>
-                        <option value="Vvip">Vvip</option>
-                      </select>
-                    </label>
-                    <label className="admin-form-field">
-                      <span>Status Pengiriman</span>
-                      <select value={cargoFormState.deliveryStatus} onChange={(event) => handleCargoFormChange('deliveryStatus', event.target.value)}>
-                        {workflowStatuses.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="admin-form-field">
-                      <span>Status Barang</span>
-                      <select value={cargoFormState.itemStatus} onChange={(event) => handleCargoFormChange('itemStatus', event.target.value)}>
-                        {workflowStatuses.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="admin-form-field">
-                      <span>Status Transaksi</span>
-                      <select value={cargoFormState.transactionStatus} onChange={(event) => handleCargoFormChange('transactionStatus', event.target.value)}>
-                        {workflowStatuses.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="admin-form-field" style={{ gridColumn: '1 / -1' }}>
-                      <span>Deskripsi/Catatan Barang</span>
-                      <textarea value={cargoFormState.description || ''} onChange={(event) => handleCargoFormChange('description', event.target.value)} rows={3} style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #333', background: '#2a2a2a', color: 'white' }}></textarea>
-                    </label>
-                  </div>
-
-                  {cargoFormError ? <div className="admin-form-error">{cargoFormError}</div> : null}
-
-                  <div className="admin-form-actions">
-                    <button type="button" className="admin-secondary-button" onClick={closeCargoForm}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="admin-primary-button">
-                      {cargoFormMode === 'add' ? 'Add Cargo' : 'Update Cargo'}
                     </button>
                   </div>
                 </form>
@@ -1375,7 +1105,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
             </div>
           ) : null}
         </div>
-      ) : (
+      ) : adminMode === 'activity' ? (
         <div className="panel-card admin-panel">
           <div className="panel-header">
             <div className="admin-title-row">
@@ -1411,7 +1141,7 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
                 Belum ada aktivitas tercatat.
               </div>
             ) : (
-              localActivityItems.map((item) => (
+              paginatedActivities.map((item) => (
                 <article key={item.id} className="activity-card">
                   <div className={`activity-icon ${item.type}`}>
                     <Icon
@@ -1439,6 +1169,13 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
             )}
           </div>
 
+          <PaginationControls
+            currentPage={activityCurrentPage}
+            totalPages={activityTotalPages}
+            totalItems={localActivityItems.length}
+            onPageChange={setActivityRequestedPage}
+          />
+
           <div className="admin-stats-strip">
             <div className="admin-mini-card">
               <strong className="green">{liveStats.login}</strong>
@@ -1462,7 +1199,199 @@ export default function AdminView({ adminMode, onAdminModeChange }: any) {
             </div>
           </div>
         </div>
-      )}
+      ) : adminMode === 'vessels' ? (
+        <div className="panel-card admin-panel">
+          <div className="panel-header">
+            <div className="admin-title-row">
+              <span className="admin-title-icon">
+                <Icon name="anchor" />
+              </span>
+              <div>
+                <h2>VESSELS MANAGEMENT</h2>
+                <p>{vessels.length} total vessels</p>
+              </div>
+            </div>
+            <button type="button" className="admin-add-button" onClick={openAddVesselForm}>
+              <Icon name="add" />
+              Add Vessel
+            </button>
+          </div>
+
+          <label className="search-field admin-search">
+            <Icon name="search" />
+            <input
+              type="text"
+              placeholder="Cari nama kapal, tipe, status..."
+              value={vesselQuery}
+              onChange={(event) => {
+                setVesselQuery(event.target.value)
+                setVesselRequestedPage(1)
+                setVesselError('')
+                setVesselFeedback('')
+              }}
+            />
+          </label>
+
+          <div className="table-wrap admin-table-wrap">
+            <table className="fleet-table admin-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '5%' }}>ID</th>
+                  <th style={{ width: '14%' }}>NAMA KAPAL</th>
+                  <th style={{ width: '12%' }}>TIPE KAPAL</th>
+                  <th style={{ width: '9%' }}>STATUS</th>
+                  <th style={{ width: '6%' }}>RUTE</th>
+                  <th style={{ width: '15%' }}>KAPTEN</th>
+                  <th style={{ width: '8%' }}>KECEPATAN</th>
+                  <th style={{ width: '8%' }}>ETA</th>
+                  <th style={{ width: '14%' }}>LOKASI SAAT INI</th>
+                  <th style={{ width: '9%' }}>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isVesselLoading ? (
+                  <tr><td colSpan={10} style={{ textAlign: 'center', padding: '2rem' }}>Memuat data kapal...</td></tr>
+                ) : paginatedVessels.length === 0 ? (
+                  <tr><td colSpan={10} style={{ textAlign: 'center', padding: '2rem' }}>Tidak ada kapal ditemukan.</td></tr>
+                ) : (
+                  paginatedVessels.map((vessel) => (
+                    <tr key={vessel.id}>
+                      <td>{vessel.id}</td>
+                      <td>{vessel.name}</td>
+                      <td>{vessel.type}</td>
+                      <td>
+                        <span className={`status-badge ${vessel.status === 'En Route' ? 'green' : vessel.status === 'In Port' ? 'blue' : vessel.status === 'Delayed' ? 'yellow' : 'red'}`}>{vessel.status}</span>
+                      </td>
+                      <td>{vessel.route_id}</td>
+                      <td>{vessel.captain}</td>
+                      <td>{vessel.speed || '-'}</td>
+                      <td>{vessel.eta || '-'}</td>
+                      <td style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={vessel.location}>{vessel.location || '-'}</td>
+                      <td>
+                        <div className="admin-actions">
+                          <button type="button" className="admin-action edit" onClick={() => handleEditVessel(vessel.id)} aria-label={`Edit ${vessel.name}`}>
+                            <Icon name="edit" />
+                          </button>
+                          <button type="button" className="admin-action delete" onClick={() => { if (window.confirm('Yakin ingin menghapus kapal ini?')) handleDeleteVessel(vessel.id) }} aria-label={`Delete ${vessel.name}`}>
+                            <Icon name="delete" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <PaginationControls
+            currentPage={vesselCurrentPage}
+            totalPages={vesselTotalPages}
+            totalItems={filteredVessels.length}
+            onPageChange={setVesselRequestedPage}
+          />
+
+          {vesselError ? <div className="admin-feedback error">{vesselError}</div> : null}
+          {vesselFeedback ? <div className="admin-feedback success">{vesselFeedback}</div> : null}
+
+          {!isVesselLoading && filteredVessels.length === 0 ? (
+            <div className="empty-state admin-empty-state">Data kapal tidak ditemukan untuk pencarian saat ini.</div>
+          ) : null}
+
+          {isVesselFormOpen ? (
+            <div className="admin-modal-backdrop" role="presentation" onClick={closeVesselForm}>
+              <div
+                className="admin-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="admin-vessel-form-title"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="panel-header compact admin-modal-header">
+                  <div>
+                    <h2 id="admin-vessel-form-title">{vesselFormMode === 'add' ? 'ADD DATA KAPAL' : 'EDIT DATA KAPAL'}</h2>
+                    <p>{vesselFormMode === 'add' ? 'Isi form untuk menambahkan kapal baru ke database.' : 'Form menampilkan data lama kapal sebelum diperbarui.'}</p>
+                  </div>
+                  <button type="button" className="icon-button admin-close-button" onClick={closeVesselForm} aria-label="Close vessel form">
+                    <Icon name="close" />
+                  </button>
+                </div>
+                <form className="admin-user-form" onSubmit={handleSubmitVesselForm} noValidate>
+                  <div className="admin-form-grid">
+                    <label className="admin-form-field">
+                      <span>ID Kapal</span>
+                      <input type="text" value={vesselFormState.id} disabled />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Nama Kapal</span>
+                      <input type="text" value={vesselFormState.name} style={{ borderColor: vesselFieldErrors.name ? '#ff4d4d' : undefined }} onChange={(event) => handleVesselFormChange('name', event.target.value)} required />
+                      {vesselFieldErrors.name && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vesselFieldErrors.name}</span>}
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Tipe Kapal</span>
+                      <select value={vesselFormState.type} onChange={(event) => handleVesselFormChange('type', event.target.value)}>
+                        <option>Cargo</option>
+                        <option>Tanker</option>
+                        <option>Passenger</option>
+                      </select>
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Status</span>
+                      <select value={vesselFormState.status} onChange={(event) => handleVesselFormChange('status', event.target.value)}>
+                        <option>En Route</option>
+                        <option>In Port</option>
+                        <option>Delayed</option>
+                        <option>Maintenance</option>
+                      </select>
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Rute (Route ID)</span>
+                      <select value={vesselFormState.route_id} onChange={(event) => handleVesselFormChange('route_id', event.target.value)}>
+                        {routes.map(r => <option key={r.id} value={r.id}>{r.name} ({r.code})</option>)}
+                      </select>
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Kapten</span>
+                      <input type="text" value={vesselFormState.captain} style={{ borderColor: vesselFieldErrors.captain ? '#ff4d4d' : undefined }} onChange={(event) => handleVesselFormChange('captain', event.target.value)} required />
+                      {vesselFieldErrors.captain && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vesselFieldErrors.captain}</span>}
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Kecepatan (Speed)</span>
+                      <input type="text" value={vesselFormState.speed} disabled={vesselFormState.status === 'In Port'} style={{ borderColor: vesselFieldErrors.speed ? '#ff4d4d' : undefined, color: vesselFormState.status === 'In Port' ? '#888' : undefined }} onChange={(event) => handleVesselFormChange('speed', event.target.value)} required />
+                      {vesselFieldErrors.speed && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vesselFieldErrors.speed}</span>}
+                    </label>
+                    <label className="admin-form-field">
+                      <span>ETA</span>
+                      <input type="text" value={vesselFormState.eta} disabled={vesselFormState.status === 'In Port'} style={{ borderColor: vesselFieldErrors.eta ? '#ff4d4d' : undefined, color: vesselFormState.status === 'In Port' ? '#888' : undefined }} onChange={(event) => handleVesselFormChange('eta', event.target.value)} required />
+                      {vesselFieldErrors.eta && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vesselFieldErrors.eta}</span>}
+                    </label>
+                    <label className="admin-form-field" style={{ gridColumn: '1 / -1' }}>
+                      <span>Lokasi Saat Ini</span>
+                      <input type="text" value={vesselFormState.location} style={{ borderColor: vesselFieldErrors.location ? '#ff4d4d' : undefined }} onChange={(event) => handleVesselFormChange('location', event.target.value)} required />
+                      {vesselFieldErrors.location && <span style={{color: '#ff4d4d', fontSize: '12px', marginTop: '-4px'}}>{vesselFieldErrors.location}</span>}
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Koordinat X (10-100)</span>
+                      <input type="number" min="0" max="100" value={vesselFormState.x} onChange={(event) => handleVesselFormChange('x', parseInt(event.target.value) || 0)} required />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Koordinat Y (10-100)</span>
+                      <input type="number" min="0" max="100" value={vesselFormState.y} onChange={(event) => handleVesselFormChange('y', parseInt(event.target.value) || 0)} required />
+                    </label>
+                  </div>
+
+                  {vesselFormError ? <div className="admin-form-error">{vesselFormError}</div> : null}
+
+                  <div className="admin-form-actions">
+                    <button type="button" className="admin-secondary-button" onClick={closeVesselForm}>Cancel</button>
+                    <button type="submit" className="admin-primary-button">{vesselFormMode === 'add' ? 'Add Vessel' : 'Update Vessel'}</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }

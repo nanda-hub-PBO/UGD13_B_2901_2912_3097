@@ -1,8 +1,8 @@
 export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import Icon from '../components/Icon'
-import { vessels, statusColors } from '../lib/constants'
-import { countByStatus } from '../lib/utils'
+import pool from '@/lib/db'
+import { statusColors } from '../lib/constants'
 
 export const metadata = {
   title: 'Dashboard | Tessera Maritime',
@@ -10,7 +10,21 @@ export const metadata = {
 }
 
 export default async function DashboardPage() {
-  await new Promise((resolve) => setTimeout(resolve, 500))
+  const result = await pool.query(`
+    SELECT v.*, r.code as route_code, r.name as route_name 
+    FROM vessels v 
+    LEFT JOIN routes r ON v.route_id = r.id 
+    ORDER BY v.id
+  `)
+  
+  const vessels = result.rows.map(row => ({
+    ...row,
+    route: row.route_name || row.route_id
+  }))
+
+  const countByStatus = (status: string) => {
+    return vessels.filter((v: any) => v.status === status).length
+  }
 
 
   const cards = [

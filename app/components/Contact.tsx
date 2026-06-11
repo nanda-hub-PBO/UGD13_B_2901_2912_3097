@@ -38,26 +38,26 @@ export default function Contact({ sectionRef = null }) {
           <div className="form-row">
             <div className="form-group">
               <label>Nama Lengkap</label>
-              <input type="text" placeholder="John Doe" />
+              <input type="text" placeholder="John Doe" suppressHydrationWarning />
             </div>
             <div className="form-group">
               <label>Perusahaan</label>
-              <input type="text" placeholder="PT. Contoh" />
+              <input type="text" placeholder="PT. Contoh" suppressHydrationWarning />
             </div>
           </div>
           <div className="form-row">
             <div className="form-group">
               <label>Email</label>
-              <input type="email" placeholder="email@perusahaan.com" />
+              <input type="email" placeholder="email@perusahaan.com" suppressHydrationWarning />
             </div>
             <div className="form-group">
               <label>Nomor Telepon</label>
-              <input type="text" placeholder="+62 8xx xxxx xxxx" />
+              <input type="text" placeholder="+62 8xx xxxx xxxx" suppressHydrationWarning />
             </div>
           </div>
           <div className="form-group">
             <label>Layanan yang Dibutuhkan</label>
-            <select defaultValue="">
+            <select defaultValue="" suppressHydrationWarning>
               <option value="" disabled>Pilih layanan...</option>
               <option>Fleet Monitoring</option>
               <option>Route Tracking</option>
@@ -67,9 +67,9 @@ export default function Contact({ sectionRef = null }) {
           </div>
           <div className="form-group">
             <label>Pesan / Deskripsi Kargo</label>
-            <textarea placeholder="Ceritakan kebutuhan monitoring Anda..." />
+            <textarea placeholder="Ceritakan kebutuhan monitoring Anda..." suppressHydrationWarning />
           </div>
-          <button className="btn-submit">Kirim Permintaan →</button>
+          <button className="btn-submit" suppressHydrationWarning>Kirim Permintaan →</button>
         </div>
       </div>
     </section>

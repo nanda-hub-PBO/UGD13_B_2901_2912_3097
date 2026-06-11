@@ -15,6 +15,8 @@ export default function AdminWrapper({ mode }: { mode: string }) {
       router.push('/admin/cargo')
     } else if (newMode === 'vehicles') {
       router.push('/admin/vehicles')
+    } else if (newMode === 'vessels') {
+      router.push('/admin/vessels')
     }
   }
 

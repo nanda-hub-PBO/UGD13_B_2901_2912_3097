@@ -8,7 +8,7 @@ export default function NotFound() {
         <h1>Halaman tidak ditemukan</h1>
         <p>Alamat yang kamu buka tidak tersedia atau sudah dipindahkan.</p>
         <Link className="error-page-button" href="/">
-          Kembali ke dashboard
+          Kembali ke beranda
         </Link>
       </section>
     </main>

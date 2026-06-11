@@ -1,15 +1,41 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { useEffect } from 'react'
 import Icon from '../components/Icon'
 import PaginationControls from '../components/PaginationControls'
-import { vessels, statusColors } from '../lib/constants'
-import { countByStatus } from '../lib/utils'
+import { statusColors } from '../lib/constants'
+import { parseApiResponse } from '../lib/utils'
 
 export default function FleetView() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('All')
   const [requestedPage, setRequestedPage] = useState(1)
+  const [vessels, setVessels] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    let ignore = false
+    async function fetchVessels() {
+      try {
+        const response = await fetch('/api/vessels', { cache: 'no-store' })
+        const data = await parseApiResponse(response)
+        if (!ignore && data && data.items) {
+          setVessels(data.items)
+        }
+      } catch (error) {
+        console.error('Failed to fetch vessels', error)
+      } finally {
+        if (!ignore) setIsLoading(false)
+      }
+    }
+    fetchVessels()
+    return () => { ignore = true }
+  }, [])
+
+  const countByStatus = (status: string) => {
+    return vessels.filter((v) => v.status === status).length
+  }
 
   const filteredVessels = useMemo(() => {
     return vessels.filter((vessel) => {
@@ -21,7 +47,7 @@ export default function FleetView() {
 
       return matchesQuery && matchesFilter
     })
-  }, [filter, query])
+  }, [filter, query, vessels])
 
   const filters = ['All', 'En Route', 'In Port', 'Delayed', 'Maintenance']
   const fleetPageSize = 4
@@ -93,7 +119,10 @@ export default function FleetView() {
       </div>
 
       <div className="fleet-grid">
-        {paginatedVessels.map((vessel) => (
+        {isLoading ? (
+          <div className="empty-state">Memuat data kapal...</div>
+        ) : (
+          paginatedVessels.map((vessel) => (
           <article key={vessel.id} className="fleet-card">
             <div className="fleet-card-top">
               <div className="fleet-card-title">
@@ -120,7 +149,7 @@ export default function FleetView() {
               <strong>{vessel.speed}</strong>
             </div>
           </article>
-        ))}
+        )))}
       </div>
 
       <PaginationControls
@@ -130,7 +159,7 @@ export default function FleetView() {
         onPageChange={setRequestedPage}
       />
 
-      {filteredVessels.length === 0 ? (
+      {!isLoading && filteredVessels.length === 0 ? (
         <div className="empty-state">Tidak ada kapal yang cocok dengan pencarian atau filter saat ini.</div>
       ) : null}
     </section>

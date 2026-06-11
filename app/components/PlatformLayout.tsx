@@ -30,11 +30,17 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const router = useRouter()
   const routeTab = getTabFromPathname(pathname || '')
   
-  const authState = useSyncExternalStore(
-    subscribeAuthSession,
-    readStoredAuthSession,
-    getServerAuthSnapshot
-  )
+  const [authState, setAuthState] = useState(getServerAuthSnapshot())
+  
+  useEffect(() => {
+    // Read session storage after hydration to prevent mismatches
+    const updateAuth = () => setAuthState(readStoredAuthSession())
+    updateAuth()
+    
+    // Subscribe to auth changes
+    const unsubscribe = subscribeAuthSession(updateAuth)
+    return unsubscribe
+  }, [])
 
   const [isLoginOpen, setIsLoginOpen] = useState(false)
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
@@ -55,15 +61,27 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     }, 250)
   }
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
-  const [notifications, setNotifications] = useState(initialNotifications)
+  const [notifications, setNotifications] = useState<any[]>([])
+
+  useEffect(() => {
+    async function loadNotifications() {
+      try {
+        const response = await fetch('/api/notifications')
+        const data = await response.json()
+        if (data.items) setNotifications(data.items)
+      } catch (e) {}
+    }
+    loadNotifications()
+    const interval = setInterval(loadNotifications, 10000)
+    return () => clearInterval(interval)
+  }, [])
 
   const { isAuthenticated, isAuthReady, userRole } = authState
   const currentTab = routeTab ?? 'company'
 
   useEffect(() => {
-    if (pathname === '/dashboard') {
-      setIsManualNavigating(false)
-    }
+    const resetNav = () => setIsManualNavigating(false)
+    resetNav()
   }, [pathname])
 
   useEffect(() => {
@@ -126,12 +144,24 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const closeNotificationPanel = () => setIsNotificationOpen(false)
 
   const handleMarkAllRead = () => {
+    notifications.filter(n => !n.read).forEach(async (n) => {
+      await fetch('/api/notifications', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: n.id })
+      })
+    })
     setNotifications((current) => current.map((item) => ({ ...item, read: true })))
   }
 
-  const handleToggleRead = (id: string) => {
+  const handleToggleRead = async (id: string) => {
+    await fetch('/api/notifications', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    })
     setNotifications((current) =>
-      current.map((item) => (item.id === id ? { ...item, read: !item.read } : item))
+      current.map((item) => (item.id === id ? { ...item, read: true } : item))
     )
   }
 
@@ -139,41 +169,50 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     setLoginForm((current) => ({ ...current, [field]: value }))
   }
 
-  const handleLoginSubmit = (event: React.FormEvent) => {
+  const handleLoginSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const username = loginForm.username.trim()
     const password = loginForm.password.trim()
-    const matchedAccount = authAccounts.find(
-      (account) => account.username === username && account.password === password
-    )
+    
+    setLoginError('')
 
-    if (matchedAccount) {
-      setIsLoginOpen(false)
-      setLoginError('')
-
-      fetch('/api/activity', {
+    try {
+      const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'login',
-          title: 'Logged in to system',
-          actor: matchedAccount.username,
-          detail: `${matchedAccount.role} masuk ke dashboard Tessera.`
-        })
-      }).catch(console.error)
+        body: JSON.stringify({ username, password })
+      })
+      const data = await res.json()
 
-      window.sessionStorage.setItem(
-        AUTH_STORAGE_KEY,
-        JSON.stringify({ isAuthenticated: true, role: matchedAccount.role })
-      )
-      window.dispatchEvent(new Event(AUTH_EVENT))
-      if ((routeTab as any) === 'company' || !routeTab) {
-        setIsManualNavigating(true)
-        router.push('/dashboard')
+      if (res.ok && data.success) {
+        setIsLoginOpen(false)
+
+        fetch('/api/activity', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'login',
+            title: 'Logged in to system',
+            actor: data.user.name,
+            detail: `${data.user.role === 'admin' ? 'Admin' : 'Operator'} masuk ke dashboard Tessera.`
+          })
+        }).catch(console.error)
+
+        window.sessionStorage.setItem(
+          AUTH_STORAGE_KEY,
+          JSON.stringify({ isAuthenticated: true, role: data.user.role })
+        )
+        window.dispatchEvent(new Event(AUTH_EVENT))
+        if ((routeTab as any) === 'company' || !routeTab) {
+          setIsManualNavigating(true)
+          router.push('/dashboard')
+        }
+      } else {
+        setLoginError(data.message || 'Username atau password salah.')
       }
-      return
+    } catch (error) {
+      setLoginError('Terjadi kesalahan saat login.')
     }
-    setLoginError('Username atau password salah.')
   }
 
   const handleSelectTab = (tabId: string) => {
@@ -238,19 +277,20 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     router.push('/')
   }
 
-  if (!isAuthReady) return null
+  // if (!isAuthReady) return null
 
   return (
     <main className="platform-shell">
       <div className="platform-frame">
         <header className="platform-navbar">
           <button type="button" className="brand-block" onClick={() => handleSelectTab(isAuthenticated ? 'dashboard' : 'company')}>
-            <img
+            <Image
               className="brand-logo-image"
               src="/tessera-logo.png"
               alt="Tessera logo"
               width={44}
               height={44}
+              unoptimized
             />
             <span className="brand-copy">
               <strong>TESSERA</strong>

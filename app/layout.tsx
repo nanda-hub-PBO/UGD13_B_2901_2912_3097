@@ -13,7 +13,7 @@ import PlatformLayout from './components/PlatformLayout'
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" data-scroll-behavior="smooth">
-      <body>
+      <body suppressHydrationWarning>
         <PlatformLayout>{children}</PlatformLayout>
       </body>
     </html>

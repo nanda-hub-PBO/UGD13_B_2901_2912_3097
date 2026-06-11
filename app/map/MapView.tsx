@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import Icon from '../components/Icon'
-import { vessels, statusColors } from '../lib/constants'
+import { statusColors } from '../lib/constants'
+import { parseApiResponse } from '../lib/utils'
 
 export default function MapView() {
-  const [selectedVesselId, setSelectedVesselId] = useState(vessels[0]?.id || '')
-  const selectedVessel = vessels.find((vessel) => vessel.id === selectedVesselId) ?? vessels[0]
+  const [vessels, setVessels] = useState<any[]>([])
+  const [selectedVesselId, setSelectedVesselId] = useState('')
+  const selectedVessel = vessels.find((vessel) => vessel.id === selectedVesselId) || vessels[0] || null
   const [isExpanded, setIsExpanded] = useState(false)
   const [mapOffset, setMapOffset] = useState({ x: 0, y: 0 })
   const [dragState, setDragState] = useState<{
@@ -45,8 +47,28 @@ export default function MapView() {
 
     window.addEventListener('keydown', handleKeyDown)
 
-    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isExpanded])
+
+  useEffect(() => {
+    let ignore = false
+    async function fetchVessels() {
+      try {
+        const response = await fetch('/api/vessels', { cache: 'no-store' })
+        const data = await parseApiResponse(response)
+        if (!ignore && data && data.items) {
+          setVessels(data.items)
+          if (data.items.length > 0 && !selectedVesselId) {
+            setSelectedVesselId(data.items[0].id)
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch vessels', error)
+      }
+    }
+    fetchVessels()
+    return () => { ignore = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleToggleExpand = () => {
     setIsExpanded((current) => {
@@ -198,6 +220,9 @@ export default function MapView() {
             </button>
             <button type="button" className="legend-item yellow" onClick={() => setSelectedVesselId('V004')}>
               Delayed
+            </button>
+            <button type="button" className="legend-item red" onClick={() => setSelectedVesselId('V006')}>
+              Maintenance
             </button>
           </div>
         </div>

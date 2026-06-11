@@ -9,10 +9,10 @@ export function LoginScreen({ username, password, error, onChange, onSubmit }: a
       <div className="login-card">
         <h1>LOGIN</h1>
         <div className="login-brand">
-          <img src="/tessera-logo.png" alt="Tessera logo" width={124} height={124} />
+          <Image src="/tessera-logo.png" alt="Tessera logo" width={124} height={124} unoptimized />
         </div>
 
-        <form className="login-form" onSubmit={onSubmit}>
+        <form className="login-form" onSubmit={onSubmit} suppressHydrationWarning>
           <label className="login-field">
             <span>Username</span>
             <input

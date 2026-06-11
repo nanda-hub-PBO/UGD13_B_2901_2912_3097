@@ -1,5 +1,29 @@
 import { vessels, AUTH_STORAGE_KEY, AUTH_EVENT } from './constants'
 
+export function getWorkflowStatusTone(status: string) {
+  switch (status) {
+    case 'Selesai':
+    case 'Sampai Tujuan':
+      return 'green'
+    case 'Dalam Pengiriman':
+      return 'blue'
+    case 'Diproses':
+      return 'violet'
+    case 'Pending':
+      return 'yellow'
+    default:
+      return 'red'
+  }
+}
+
+export function formatRupiah(amount: number) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
 const serverAuthSnapshot = Object.freeze({
   isAuthenticated: false,
   isAuthReady: false,
