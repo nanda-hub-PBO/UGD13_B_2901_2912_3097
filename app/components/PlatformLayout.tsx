@@ -236,7 +236,11 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const handleOpenCompanyContact = () => {
     if (isAuthenticated || !allowedTabs.includes('company')) return
     setHoveredTab(null)
-    if (pathname !== '/') router.push('/#contact') // Or however we handle scroll target
+    if (pathname !== '/') {
+      router.push('/#hubungi-kami')
+    } else {
+      document.getElementById('hubungi-kami')?.scrollIntoView({ behavior: 'smooth' })
+    }
   }
 
   const handleOpenLogin = () => {

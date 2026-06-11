@@ -13,8 +13,8 @@ export default function Hero() {
           pelabuhan yang lebih efisien dan aman.
         </p>
         <div className="hero-btns">
-          <button className="btn-primary">Minta Penawaran →</button>
-          <button className="btn-ghost">Lihat Layanan</button>
+          <button type="button" className="btn-primary" onClick={() => document.getElementById('hubungi-kami')?.scrollIntoView({ behavior: 'smooth' })}>Minta Penawaran →</button>
+          <button type="button" className="btn-ghost" onClick={() => document.getElementById('layanan-kami')?.scrollIntoView({ behavior: 'smooth' })}>Lihat Layanan</button>
         </div>
       </div>
 

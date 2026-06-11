@@ -14,8 +14,8 @@ export default function CompanyView() {
   const pathname = usePathname()
 
   useEffect(() => {
-    // If there is a hash fragment in the URL (like /#contact), scroll to it
-    if (typeof window !== 'undefined' && window.location.hash === '#contact') {
+    // If there is a hash fragment in the URL (like /#hubungi-kami), scroll to it
+    if (typeof window !== 'undefined' && window.location.hash === '#hubungi-kami') {
       contactSectionRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'start',

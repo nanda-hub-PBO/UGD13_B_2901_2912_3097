@@ -1,6 +1,6 @@
 export default function Features() {
   return (
-    <section className="features-section">
+    <section id="layanan-kami" className="features-section">
       <div className="features-header">
         <div className="section-tag">{'// LAYANAN KAMI'}</div>
         <h2>Platform <span>Features</span></h2>
